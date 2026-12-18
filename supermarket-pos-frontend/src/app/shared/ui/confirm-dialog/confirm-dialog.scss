@@ -1,0 +1,7 @@
+.dialog-backdrop { position:fixed; inset:0; z-index:100; display:grid; place-items:center; padding:1rem; background:rgb(15 23 42 / 42%); }
+.dialog { width:min(100%,28rem); padding:1.35rem; border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:0 18px 55px rgb(15 23 42 / 20%); }
+h2 { margin:0; font-size:1.1rem; } p { margin:.75rem 0 1.25rem; color:var(--color-text-secondary); line-height:1.5; }
+.dialog__actions { display:flex; justify-content:flex-end; gap:.6rem; }
+.button { min-height:2.5rem; padding:.55rem .8rem; border:1px solid var(--color-border); border-radius:var(--radius-control); background:white; font-weight:650; cursor:pointer; }
+.button--danger { border-color:var(--color-danger); background:var(--color-danger); color:#fff; }
+.button:disabled { opacity:.55; cursor:not-allowed; }

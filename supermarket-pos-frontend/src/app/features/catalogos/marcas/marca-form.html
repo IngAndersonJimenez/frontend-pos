@@ -1,0 +1,8 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label>Descripción <span>*</span><input formControlName="descripcion" maxlength="120" autocomplete="off" />
+    @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) { <small>La descripción es obligatoria.</small> }
+    @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) { <small>Máximo 120 caracteres.</small> }
+  </label>
+  <label>Abreviatura<input formControlName="abreviatura" maxlength="40" autocomplete="off" /></label>
+  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

@@ -1,0 +1,7 @@
+@use '../../catalogos/catalog-list.scss' as *;
+
+.branch-selector { gap:.5rem; }
+.branch-selector label { color:var(--color-text-secondary); font-size:.8rem; font-weight:650; }
+.branch-selector label span { color:var(--color-danger); }
+.branch-selector select { width:100%; max-width:32rem; min-height:2.65rem; padding:.55rem .7rem; border:1px solid var(--color-border); border-radius:var(--radius-control); background:#fff; color:var(--color-text-primary); }
+.branch-selector p { margin:.2rem 0 0; color:var(--color-text-secondary); font-size:.82rem; }

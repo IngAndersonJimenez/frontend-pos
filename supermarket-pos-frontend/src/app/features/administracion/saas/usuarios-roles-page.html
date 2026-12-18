@@ -1,0 +1,233 @@
+<section class="saas-page" aria-labelledby="users-title">
+  @if (formMode() !== 'NONE') {
+    <header class="saas-header">
+      <div>
+        <button class="btn-back" type="button" [disabled]="saving()" (click)="closeForm()">← Volver a usuarios y roles</button>
+        <p class="eyebrow">Gestión SaaS · Identidad y permisos</p>
+        <h1 id="users-title">
+          @if (formMode() === 'CREATE') { Nuevo usuario / cajero }
+          @else if (formMode() === 'EDIT_USER') { Editar colaborador }
+          @else { Configurar rol y módulos · {{ editingUser?.secondUser?.name }} {{ editingUser?.secondUser?.lastName }} }
+        </h1>
+      </div>
+    </header>
+
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <section class="card">
+      @if (formMode() === 'CREATE' || formMode() === 'EDIT_USER') {
+        <div class="form-grid-2">
+          <label>
+            Nombre *
+            <input name="firstName" maxlength="80" [(ngModel)]="firstName" placeholder="Ej. Laura" />
+          </label>
+          <label>
+            Apellido *
+            <input name="lastName" maxlength="80" [(ngModel)]="lastName" placeholder="Ej. Gómez" />
+          </label>
+          <label>
+            Correo electrónico *
+            <input type="email" name="email" maxlength="150" [(ngModel)]="email" placeholder="cajero@supermercado.com" />
+          </label>
+          @if (formMode() === 'CREATE') {
+            <label>
+              Rol de aplicación *
+              <select name="selectedRoleId" [(ngModel)]="selectedRoleId">
+                <option [ngValue]="null">Selecciona un rol…</option>
+                @for (r of roles(); track r.idApplicationRole) {
+                  <option [ngValue]="r.idApplicationRole">{{ r.description }}</option>
+                }
+              </select>
+            </label>
+          } @else {
+            <label class="check-row check-row--end">
+              <input type="checkbox" [(ngModel)]="activeFlag" />
+              <span>Usuario activo en plataforma SaaS</span>
+            </label>
+          }
+        </div>
+      }
+
+      @if (formMode() === 'CREATE' || formMode() === 'EDIT_PERMISSIONS') {
+        @if (formMode() === 'EDIT_PERMISSIONS') {
+          <div class="form-grid-2">
+            <label>
+              Rol de aplicación *
+              <select name="selectedRoleId" [(ngModel)]="selectedRoleId">
+                <option [ngValue]="null">Selecciona un rol…</option>
+                @for (r of roles(); track r.idApplicationRole) {
+                  <option [ngValue]="r.idApplicationRole">{{ r.description }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        }
+
+        <div class="modules-section">
+          <h3>Módulos habilitados para este usuario *</h3>
+          <p class="muted">Solo puedes asignar módulos incluidos en tu suscripción actual.</p>
+          <div class="modules-grid">
+            @for (m of planModules(); track m.idModulo) {
+              <label class="module-tile">
+                <input
+                  type="checkbox"
+                  [checked]="isModuleSelected(m.idModulo)"
+                  (change)="toggleModule(m.idModulo, $any($event.target).checked)"
+                />
+                <span>
+                  <strong>{{ m.title || m.moduloName }}</strong>
+                  <small class="mono">{{ m.path }}</small>
+                </span>
+              </label>
+            }
+          </div>
+        </div>
+      }
+
+      <footer class="form-actions">
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeForm()">Cancelar</button>
+        @if (formMode() === 'CREATE') {
+          <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitCreate()">
+            {{ saving() ? 'Aprovisionando…' : 'Crear usuario y enviar acceso' }}
+          </button>
+        } @else if (formMode() === 'EDIT_USER') {
+          <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitEditUser()">
+            {{ saving() ? 'Guardando…' : 'Guardar cambios' }}
+          </button>
+        } @else {
+          <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitPermissions()">
+            {{ saving() ? 'Guardando…' : 'Guardar rol y módulos' }}
+          </button>
+        }
+      </footer>
+    </section>
+  } @else {
+    <header class="saas-header">
+      <div>
+        <p class="eyebrow">Administración SaaS · Multi-usuario</p>
+        <h1 id="users-title">Usuarios, cajeros y roles</h1>
+        <p class="subtitle">Crea cajeros y colaboradores dentro del mismo tenant en Keycloak, asigna sus módulos permitidos y controla su acceso operativo al POS.</p>
+      </div>
+      <button class="btn btn--primary" type="button" (click)="openCreate()">+ Nuevo usuario / cajero</button>
+    </header>
+
+    @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-pill" [class.tab-pill--active]="activeTab() === 'COLABORADORES'" (click)="switchTab('COLABORADORES')">
+        Colaboradores SaaS ({{ secondaryUsers().length }})
+      </button>
+      <button type="button" class="tab-pill" [class.tab-pill--active]="activeTab() === 'POS'" (click)="switchTab('POS')">
+        Usuarios sincronizados en POS ({{ posUsers().length }})
+      </button>
+    </div>
+
+    @if (activeTab() === 'COLABORADORES') {
+      <section class="card">
+        @if (loading()) {
+          <p class="empty">Consultando colaboradores de la suscripción…</p>
+        } @else if (!secondaryUsers().length) {
+          <p class="empty">Aún no has creado usuarios secundarios (cajeros, inventaristas o supervisores).</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Correo</th>
+                  <th>Rol</th>
+                  <th>Módulos asignados</th>
+                  <th>Estado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of secondaryUsers(); track item.secondUser.idSecondUser) {
+                  <tr>
+                    <td><strong>{{ item.secondUser.name }} {{ item.secondUser.lastName }}</strong></td>
+                    <td class="mono">{{ item.secondUser.email }}</td>
+                    <td>{{ roleLabelOf(item) }}</td>
+                    <td>
+                      <div class="chip-list">
+                        @for (modName of activeModuleNamesOf(item); track modName) {
+                          <span class="mod-chip">{{ modName }}</span>
+                        } @empty {
+                          <span class="muted">Sin módulos</span>
+                        }
+                      </div>
+                    </td>
+                    <td>
+                      <span class="pill" [class.pill--ok]="item.secondUser.active !== false" [class.pill--danger]="item.secondUser.active === false">
+                        {{ item.secondUser.active !== false ? 'Activo' : 'Inactivo' }}
+                      </span>
+                    </td>
+                    <td class="row-actions">
+                      <button class="link-btn" type="button" (click)="openEditPermissions(item)">Rol y módulos</button>
+                      <button class="link-btn" type="button" (click)="openEditUser(item)">Editar</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    } @else {
+      <section class="card">
+        @if (!posUsers().length) {
+          <p class="empty">No se encontraron usuarios sincronizados en la base del POS.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Nombre</th>
+                  <th>Correo / Login</th>
+                  <th>Creado</th>
+                  <th>Estado POS</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (u of posUsers(); track u.id) {
+                  <tr>
+                    <td class="mono">#{{ u.id }}</td>
+                    <td><strong>{{ u.nombre }}</strong></td>
+                    <td class="mono">{{ u.correo }}</td>
+                    <td>{{ u.creadoEn ? (u.creadoEn | date: 'dd/MM/yyyy') : '—' }}</td>
+                    <td>
+                      <span class="pill" [class.pill--ok]="u.activo" [class.pill--danger]="!u.activo">
+                        {{ u.activo ? 'Activo' : 'Inactivo' }}
+                      </span>
+                    </td>
+                    <td>
+                      <button class="link-btn" type="button" (click)="togglePosTarget.set(u)">
+                        {{ u.activo ? 'Inactivar' : 'Activar' }}
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  <app-confirm-dialog
+    [open]="togglePosTarget() !== null"
+    [title]="togglePosTarget()?.activo ? 'Inactivar usuario en POS' : 'Activar usuario en POS'"
+    [message]="
+      togglePosTarget()?.activo
+        ? 'El usuario ' + (togglePosTarget()?.nombre || '') + ' no podrá registrar ventas, compras ni movimientos de caja.'
+        : 'El usuario ' + (togglePosTarget()?.nombre || '') + ' volverá a operar en el POS.'
+    "
+    [confirmLabel]="togglePosTarget()?.activo ? 'Inactivar' : 'Activar'"
+    [processing]="saving()"
+    (confirmed)="confirmTogglePosUser()"
+    (cancelled)="togglePosTarget.set(null)"
+  />
+</section>

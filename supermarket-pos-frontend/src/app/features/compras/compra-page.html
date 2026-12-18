@@ -1,0 +1,400 @@
+<section class="comp-page" aria-labelledby="comp-title">
+  @if (!draftOpen()) {
+    <header class="comp-header">
+      <div>
+        <p class="eyebrow">Abastecimiento y recepción</p>
+        <h1 id="comp-title">Compras y digitalización de facturas</h1>
+        <p class="subtitle">Registra facturas de proveedores manualmente o importa directamente el archivo .xml / .zip DIAN (UBL 2.1) para ingresar inventario y cuentas por pagar.</p>
+      </div>
+      <div class="comp-header__actions">
+        <label class="btn btn--secondary upload-btn" [class.disabled]="importingXml()">
+          {{ importingXml() ? 'Analizando XML…' : 'Importar XML / ZIP DIAN' }}
+          <input type="file" accept=".xml,.zip" [disabled]="importingXml()" (change)="onXmlFileSelected($event)" hidden />
+        </label>
+        <button class="btn btn--primary" type="button" (click)="openNewDraft()">+ Nueva compra</button>
+      </div>
+    </header>
+
+    @if (notice()) {
+      <p class="alert alert--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">{{ error() }}</p>
+    }
+
+    <section class="card">
+      <form class="filters" (ngSubmit)="load(0)">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar por número de factura, proveedor o NIT…"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+        <select name="estado" [ngModel]="estado()" (ngModelChange)="estado.set($event); load(0)">
+          <option value="">Todos los estados</option>
+          <option value="BORRADOR">Borrador</option>
+          <option value="CONTABILIZADA">Contabilizada</option>
+          <option value="ANULADA">Anulada</option>
+        </select>
+        <select name="filterSupplier" [ngModel]="filterSupplierId()" (ngModelChange)="filterSupplierId.set($event); load(0)">
+          <option [ngValue]="null">Todos los proveedores</option>
+          @for (prov of suppliers(); track prov.id) {
+            <option [ngValue]="prov.id">{{ prov.razonSocial }}</option>
+          }
+        </select>
+        <input type="date" name="desde" aria-label="Desde" [ngModel]="desde()" (ngModelChange)="desde.set($event)" />
+        <input type="date" name="hasta" aria-label="Hasta" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)" />
+        <button class="btn btn--secondary" type="submit" [disabled]="loading()">Filtrar</button>
+      </form>
+
+      @if (loading()) {
+        <p class="empty">Consultando compras…</p>
+      } @else if (!items().length) {
+        <p class="empty">No hay facturas de compra registradas. Usa <strong>Importar XML / ZIP DIAN</strong> o <strong>+ Nueva compra</strong>.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Factura</th>
+                <th>Fecha emisión</th>
+                <th>Proveedor</th>
+                <th>Estado</th>
+                <th class="num">Total</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id) {
+                <tr>
+                  <td class="mono"><strong>{{ item.numeroFactura }}</strong></td>
+                  <td>{{ item.fechaEmision }}</td>
+                  <td>
+                    <strong>{{ item.nombreProveedor }}</strong>
+                    @if (item.documentoProveedor) {
+                      <small class="mono"> · {{ item.documentoProveedor }}</small>
+                    }
+                  </td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--ok]="item.estado === 'CONTABILIZADA'"
+                      [class.pill--warn]="item.estado === 'BORRADOR'"
+                      [class.pill--danger]="item.estado === 'ANULADA'"
+                    >
+                      {{ item.estado }}
+                    </span>
+                  </td>
+                  <td class="num"><strong>{{ money(item.total) }}</strong></td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="openDetail(item)">Detalle</button>
+                    @if (item.estado === 'BORRADOR') {
+                      <button class="link-btn" type="button" (click)="openEditDraft(item)">Editar</button>
+                      <button class="link-btn link-btn--primary" type="button" (click)="openPostModal(item)">Contabilizar</button>
+                      <button class="link-btn link-btn--danger" type="button" (click)="cancelTarget.set(item)">Anular</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="load(page() - 1)">Anterior</button>
+            <span>Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }})</span>
+            <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  } @else {
+    <!-- VISTA DE PÁGINA COMPLETA PARA EDICIÓN / DIGITALIZACIÓN XML -->
+    <header class="comp-header">
+      <div>
+        <p class="eyebrow">{{ xmlPreview() ? 'Factura importada desde XML DIAN' : 'Factura de proveedor' }}</p>
+        <h1 id="comp-title">{{ editingCompraId ? 'Editar borrador de compra' : 'Nuevo borrador de compra' }}</h1>
+        <p class="subtitle">Busca cada producto por nombre, SKU o escanea su código de barras y presiona Enter.</p>
+      </div>
+      <div class="comp-header__actions">
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeDraft()">
+          ← Volver al listado
+        </button>
+        <label class="btn btn--secondary upload-btn" [class.disabled]="importingXml()">
+          {{ importingXml() ? 'Analizando…' : 'Cargar otro XML / ZIP' }}
+          <input type="file" accept=".xml,.zip" [disabled]="importingXml()" (change)="onXmlFileSelected($event)" hidden />
+        </label>
+      </div>
+    </header>
+
+    @if (notice()) {
+      <p class="alert alert--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">{{ error() }}</p>
+    }
+
+    <form class="editor-layout" (ngSubmit)="submitDraft()">
+      @if (xmlPreview(); as xml) {
+        <section class="xml-banner">
+          <div class="xml-banner__top">
+            <div>
+              <strong>Archivo: {{ xml.nombreArchivo }}</strong> · Total XML: <strong>{{ money(xml.totalXml) }}</strong>
+              @if (xml.cufe) {
+                <div class="mono small">CUFE: {{ xml.cufe }}</div>
+              }
+            </div>
+            @if (!draftProveedorId && xml.proveedorNombre) {
+              <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="quickCreateSupplierFromXml()">
+                + Crear proveedor ({{ xml.proveedorNit || xml.proveedorNombre }})
+              </button>
+            }
+          </div>
+          @for (warn of xml.advertencias; track warn) {
+            <small class="xml-warn">⚠ {{ warn }}</small>
+          }
+        </section>
+      }
+
+      <section class="card">
+        <div class="form-grid-4">
+          <label>
+            Sucursal *
+            <select name="draftSucursalId" [(ngModel)]="draftSucursalId" required>
+              <option [ngValue]="null">Selecciona sucursal</option>
+              @for (b of branches(); track b.id) {
+                <option [ngValue]="b.id">{{ b.codigo }} · {{ b.nombre }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Proveedor *
+            <select
+              name="draftProveedorId"
+              [ngModel]="draftProveedorId"
+              (ngModelChange)="onDraftSupplierChange($event)"
+              required
+            >
+              <option [ngValue]="null">Selecciona proveedor</option>
+              @for (prov of suppliers(); track prov.id) {
+                <option [ngValue]="prov.id">{{ prov.razonSocial }}{{ prov.numeroDocumento ? ' · ' + prov.numeroDocumento : '' }}</option>
+              }
+            </select>
+          </label>
+          <label>
+            Número de factura *
+            <input name="draftNumeroFactura" maxlength="80" placeholder="Ej. SETT9901" [(ngModel)]="draftNumeroFactura" required />
+          </label>
+          <label>
+            Fecha emisión *
+            <input type="date" name="draftFechaEmision" [(ngModel)]="draftFechaEmision" required />
+          </label>
+        </div>
+      </section>
+
+      <section class="card card--lines">
+        <div class="lines-head">
+          <div class="lines-head__left">
+            <h2>Líneas de la factura ({{ draftLines.length }})</h2>
+            <span class="pill" [class.pill--ok]="pendingLinesCount === 0" [class.pill--warn]="pendingLinesCount > 0">
+              Emparejadas: {{ matchedLinesCount }} / {{ draftLines.length }}
+            </span>
+          </div>
+          <div class="lines-head__right">
+            <div class="filter-pills" role="group" aria-label="Filtrar líneas">
+              <button type="button" [class.active]="lineFilter() === 'ALL'" (click)="lineFilter.set('ALL')">
+                Todas ({{ draftLines.length }})
+              </button>
+              <button type="button" [class.active]="lineFilter() === 'PENDING'" (click)="lineFilter.set('PENDING')">
+                Pendientes ({{ pendingLinesCount }})
+              </button>
+              <button type="button" [class.active]="lineFilter() === 'MATCHED'" (click)="lineFilter.set('MATCHED')">
+                Emparejadas ({{ matchedLinesCount }})
+              </button>
+            </div>
+            <button class="btn btn--secondary" type="button" (click)="addDraftLine()">+ Agregar línea</button>
+          </div>
+        </div>
+
+        <div class="lines-grid-head">
+          <span>Producto en tu catálogo *</span>
+          <span class="num">Cantidad *</span>
+          <span class="num">Costo unit. *</span>
+          <span class="num">Descuento</span>
+          <span class="num">Subtotal</span>
+          <span></span>
+        </div>
+
+        <div class="lines-list">
+          @for (line of visibleDraftLines; track line.rowId) {
+            <div class="line-row" [class.line-row--unmatched]="line.xmlLabel && !line.productoId">
+              <div class="line-row__product">
+                <app-product-search-picker
+                  [selected]="line.selectedProduct"
+                  [disabled]="saving()"
+                  (selectedChange)="onLineProductSelected(line, $event)"
+                />
+                @if (line.xmlLabel) {
+                  <small class="xml-line-meta">
+                    XML: <strong>{{ line.xmlLabel }}</strong>{{ line.xmlCode ? ' [' + line.xmlCode + ']' : '' }}
+                    @if (line.matchMethod && line.matchMethod !== 'NO_ENCONTRADO') {
+                      · <span class="matched-tag">{{ matchMethodLabel(line.matchMethod) }}</span>
+                    } @else {
+                      · <span class="unmatched-tag">Pendiente de emparejar</span>
+                    }
+                  </small>
+                }
+              </div>
+              <input class="num-input" type="number" min="0.001" step="0.001" [name]="'qty_' + line.rowId" aria-label="Cantidad" [(ngModel)]="line.cantidad" required />
+              <input class="num-input num-input--cost" type="number" min="0" step="0.01" [name]="'cost_' + line.rowId" aria-label="Costo unitario" [(ngModel)]="line.costoUnitario" required />
+              <input class="num-input" type="number" min="0" step="0.01" [name]="'disc_' + line.rowId" aria-label="Descuento" [(ngModel)]="line.descuento" />
+              <strong class="num line-row__subtotal">{{ money(line.cantidad * line.costoUnitario - line.descuento) }}</strong>
+              <div class="line-row__remove">
+                @if (draftLines.length > 1) {
+                  <button class="link-btn link-btn--danger" type="button" aria-label="Quitar línea" (click)="removeDraftLine(line.rowId)">×</button>
+                }
+              </div>
+            </div>
+          }
+          @if (!visibleDraftLines.length) {
+            <p class="empty">No hay líneas en este filtro.</p>
+          }
+        </div>
+      </section>
+
+      <section class="card editor-sticky-footer">
+        <div class="draft-footer">
+          <label class="obs-label">
+            Observación
+            <input name="draftObservacion" maxlength="250" [(ngModel)]="draftObservacion" />
+          </label>
+          <div class="subtotal-box">
+            <span>Subtotal estimado (antes de impuestos)</span>
+            <strong>{{ money(draftEstimatedSubtotal) }}</strong>
+          </div>
+        </div>
+
+        <div class="editor-sticky-footer__bar">
+          @if (xmlPreview()) {
+            <label class="checkbox-inline">
+              <input type="checkbox" name="rememberCodes" [(ngModel)]="rememberSupplierCodes" />
+              Recordar emparejamientos (código y descripción XML) para futuras facturas de este proveedor
+            </label>
+          } @else {
+            <span></span>
+          }
+          <div class="comp-header__actions">
+            <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeDraft()">Cancelar</button>
+            <button class="btn btn--primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Guardando…' : 'Guardar borrador' }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </form>
+  }
+
+  @if (detailCompra(); as detail) {
+    <div class="modal-backdrop" role="presentation" (click)="detailCompra.set(null)">
+      <section class="modal modal--wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Compra {{ detail.estado }}</p>
+            <h2>Factura {{ detail.numeroFactura }}</h2>
+          </div>
+          <button class="modal__close" type="button" (click)="detailCompra.set(null)">×</button>
+        </header>
+        <div class="modal__body">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="num">Cant.</th>
+                  <th class="num">Costo base</th>
+                  <th class="num">Imp.</th>
+                  <th class="num">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of detail.lineas; track l.id) {
+                  <tr>
+                    <td>{{ l.descripcion }} <small class="mono">{{ l.sku }}</small></td>
+                    <td class="num">{{ l.cantidadBase }}</td>
+                    <td class="num">{{ money(l.costoUnitarioBase) }}</td>
+                    <td class="num">{{ money(l.impuesto) }}</td>
+                    <td class="num"><strong>{{ money(l.total) }}</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <div class="totals-row">
+            <span>Subtotal: <strong>{{ money(detail.subtotal) }}</strong></span>
+            <span>Impuestos: <strong>{{ money(detail.impuesto) }}</strong></span>
+            <span>Total: <strong class="grand">{{ money(detail.total) }}</strong></span>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (postTarget(); as target) {
+    <div class="modal-backdrop" role="presentation" (click)="closePostModal()">
+      <section class="modal modal--wide" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Recepción de mercancía</p>
+            <h2>Contabilizar factura {{ target.numeroFactura }}</h2>
+          </div>
+          <button class="modal__close" type="button" [disabled]="saving()" (click)="closePostModal()">×</button>
+        </header>
+        <form class="modal__body" (ngSubmit)="confirmPost()">
+          <p class="subtitle">
+            Al contabilizar por <strong>{{ money(target.total) }}</strong>, las unidades ingresarán a la bodega seleccionada, se recalculará el costo promedio y se creará la cuenta por pagar al proveedor.
+          </p>
+          <label>
+            Bodega de recepción *
+            <select name="postBodegaId" [(ngModel)]="postBodegaId" required>
+              <option [ngValue]="null">Selecciona bodega</option>
+              @for (w of postWarehouses(); track w.id) {
+                <option [ngValue]="w.id">{{ w.codigo }} · {{ w.nombre }}</option>
+              }
+            </select>
+          </label>
+
+          @if (postLots.length > 0) {
+            <div class="lot-section">
+              <strong>Lotes y fechas de vencimiento obligatorios</strong>
+              @for (lot of postLots; track lot.detalleCompraId) {
+                <div class="lot-row">
+                  <span>{{ lot.descripcion }} <small class="mono">({{ lot.sku }})</small></span>
+                  <input placeholder="Número lote *" [name]="'lotNum_' + lot.detalleCompraId" [(ngModel)]="lot.numeroLote" required />
+                  <input type="date" aria-label="Vencimiento" [name]="'lotExp_' + lot.detalleCompraId" [(ngModel)]="lot.fechaVencimiento" required />
+                </div>
+              }
+            </div>
+          }
+
+          <footer class="modal__actions">
+            <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closePostModal()">Cancelar</button>
+            <button class="btn btn--primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Contabilizando…' : 'Confirmar y recibir inventario' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  <app-confirm-dialog
+    [open]="cancelTarget() !== null"
+    title="Anular borrador de compra"
+    [message]="'¿Confirmas anular el borrador de factura ' + (cancelTarget()?.numeroFactura || '') + '?'"
+    confirmLabel="Anular"
+    [processing]="saving()"
+    (confirmed)="confirmCancel()"
+    (cancelled)="cancelTarget.set(null)"
+  />
+</section>

@@ -1,0 +1,11 @@
+@if (open) {
+  <div class="dialog-backdrop" (click)="!processing && cancelled.emit()">
+    <section class="dialog" role="alertdialog" aria-modal="true" [attr.aria-label]="title" (click)="$event.stopPropagation()">
+      <h2>{{ title }}</h2><p>{{ message }}</p>
+      <div class="dialog__actions">
+        <button type="button" class="button button--secondary" [disabled]="processing" (click)="cancelled.emit()">{{ cancelLabel }}</button>
+        <button type="button" class="button button--danger" [disabled]="processing" (click)="confirmed.emit()">{{ processing ? 'Procesando…' : confirmLabel }}</button>
+      </div>
+    </section>
+  </div>
+}

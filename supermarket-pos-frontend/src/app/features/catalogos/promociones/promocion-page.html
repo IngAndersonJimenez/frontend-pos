@@ -1,0 +1,207 @@
+<section class="promo-page" aria-labelledby="promo-title">
+  @if (formOpen()) {
+    <header class="promo-header">
+      <div>
+        <button class="btn-back" type="button" [disabled]="saving()" (click)="closeForm()">← Volver a promociones</button>
+        <p class="eyebrow">Motor comercial · Descuentos automáticos</p>
+        <h1 id="promo-title">{{ editingId ? 'Editar promoción' : 'Nueva promoción' }}</h1>
+        <p class="subtitle">Las promociones activas y vigentes se evalúan y aplican automáticamente al cotizar y cobrar en caja.</p>
+      </div>
+    </header>
+
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <section class="card card--picker">
+      <div class="form-grid-2">
+        <label>
+          Nombre de la campaña *
+          <input name="nombre" maxlength="120" placeholder="Ej. Fin de semana Lácteos 15% OFF" [(ngModel)]="nombre" />
+        </label>
+        <label>
+          Descripción (opcional)
+          <input name="descripcion" maxlength="250" placeholder="Condiciones o nota interna" [(ngModel)]="descripcion" />
+        </label>
+        <label>
+          Tipo de promoción *
+          <select name="tipo" [(ngModel)]="tipo">
+            @for (t of promoTypes; track t.value) {
+              <option [value]="t.value">{{ t.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          {{ currentTypeMeta().valueLabel }}
+          <input type="number" name="valor" min="0.01" step="0.01" [(ngModel)]="valor" />
+          <small class="hint">{{ currentTypeMeta().hint }}</small>
+        </label>
+        <label>
+          Vigencia desde *
+          <input type="datetime-local" name="fechaInicio" [(ngModel)]="fechaInicio" />
+        </label>
+        <label>
+          Vigencia hasta *
+          <input type="datetime-local" name="fechaFin" [(ngModel)]="fechaFin" />
+        </label>
+      </div>
+
+      <div class="products-box">
+        <h3>Productos participantes ({{ selectedProducts.length }})</h3>
+        <p class="muted">Busca por nombre, SKU o escanea el código de barras + Enter para agregar productos.</p>
+        <app-product-search-picker
+          [selected]="pickerSelection"
+          placeholder="Buscar producto para agregar a la promoción…"
+          (selectedChange)="addProductFromPicker($event)"
+        />
+        <div class="chip-list">
+          @for (p of selectedProducts; track p.id) {
+            <span class="prod-chip">
+              <strong>{{ p.descripcion }}</strong>
+              <small class="mono">{{ p.sku }}</small>
+              <button type="button" aria-label="Quitar producto" (click)="removeProduct(p.id)">×</button>
+            </span>
+          } @empty {
+            <span class="muted">Aún no has agregado productos a esta promoción.</span>
+          }
+        </div>
+      </div>
+
+      @if (!editingId) {
+        <label class="check-row">
+          <input type="checkbox" [(ngModel)]="activateNow" />
+          <span>Activar inmediatamente al guardar (aplicará automáticamente en caja dentro de las fechas de vigencia)</span>
+        </label>
+      }
+
+      <footer class="form-actions">
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeForm()">Cancelar</button>
+        <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitForm()">
+          {{ saving() ? 'Guardando…' : (editingId ? 'Guardar cambios' : (activateNow ? 'Crear y activar' : 'Guardar borrador')) }}
+        </button>
+      </footer>
+    </section>
+  } @else {
+    <header class="promo-header">
+      <div>
+        <p class="eyebrow">Catálogo · Motor de precios</p>
+        <h1 id="promo-title">Promociones y descuentos automáticos</h1>
+        <p class="subtitle">Configura descuentos por porcentaje, valor fijo, precio especial o 2x1/3x2 que se aplican solos en el punto de venta.</p>
+      </div>
+      <button class="btn btn--primary" type="button" (click)="openCreate()">+ Nueva promoción</button>
+    </header>
+
+    @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <section class="card">
+      <div class="tabs" role="tablist">
+        @for (tab of statusTabs; track tab.value) {
+          <button type="button" class="tab-pill" [class.tab-pill--active]="statusFilter() === tab.value" (click)="selectStatus(tab.value)">
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+
+      <form class="filters" (ngSubmit)="load(0)">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar promoción por nombre o descripción…"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+        <button class="btn btn--secondary" type="submit" [disabled]="loading()">Buscar</button>
+      </form>
+
+      @if (loading()) {
+        <p class="empty">Consultando promociones…</p>
+      } @else if (!items().length) {
+        <p class="empty">No hay promociones registradas con el filtro actual.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaña</th>
+                <th>Beneficio</th>
+                <th>Vigencia</th>
+                <th>Productos</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (promo of items(); track promo.id) {
+                <tr>
+                  <td>
+                    <strong>{{ promo.nombre }}</strong>
+                    @if (promo.descripcion) { <div class="muted small">{{ promo.descripcion }}</div> }
+                  </td>
+                  <td><strong>{{ benefitLabel(promo) }}</strong></td>
+                  <td class="small">
+                    <div>{{ promo.fechaInicio | date: 'dd/MM/yyyy HH:mm' }}</div>
+                    <div class="muted">hasta {{ promo.fechaFin | date: 'dd/MM/yyyy HH:mm' }}</div>
+                  </td>
+                  <td>
+                    <div class="chip-list">
+                      @for (p of promo.productos.slice(0, 3); track p.id) {
+                        <span class="mini-chip">{{ p.descripcion }}</span>
+                      }
+                      @if (promo.productos.length > 3) {
+                        <span class="mini-chip">+{{ promo.productos.length - 3 }} más</span>
+                      }
+                      @if (!promo.productos.length) {
+                        <span class="muted">Sin productos</span>
+                      }
+                    </div>
+                  </td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--ok]="promo.estado === 'ACTIVA'"
+                      [class.pill--warn]="promo.estado === 'BORRADOR'"
+                      [class.pill--neutral]="promo.estado === 'FINALIZADA'"
+                      [class.pill--danger]="promo.estado === 'CANCELADA'"
+                    >
+                      {{ promo.vigente ? 'VIGENTE' : promo.estado }}
+                    </span>
+                  </td>
+                  <td class="row-actions">
+                    @if (promo.estado === 'BORRADOR' || promo.estado === 'ACTIVA') {
+                      <button class="link-btn" type="button" (click)="openEdit(promo)">Editar</button>
+                    }
+                    @if (promo.estado === 'BORRADOR') {
+                      <button class="link-btn" type="button" [disabled]="saving()" (click)="activatePromo(promo)">Activar</button>
+                      <button class="link-btn link-btn--danger" type="button" (click)="actionTarget.set({ action: 'cancelar', promo })">Cancelar</button>
+                    } @else if (promo.estado === 'ACTIVA') {
+                      <button class="link-btn" type="button" (click)="actionTarget.set({ action: 'finalizar', promo })">Finalizar</button>
+                      <button class="link-btn link-btn--danger" type="button" (click)="actionTarget.set({ action: 'cancelar', promo })">Cancelar</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="load(page() - 1)">Anterior</button>
+            <span>Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }})</span>
+            <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  }
+
+  <app-confirm-dialog
+    [open]="actionTarget() !== null"
+    [title]="actionTarget()?.action === 'finalizar' ? 'Finalizar promoción' : 'Cancelar promoción'"
+    [message]="
+      '¿Confirmas ' + (actionTarget()?.action === 'finalizar' ? 'finalizar' : 'cancelar') + ' la promoción “' + (actionTarget()?.promo?.nombre || '') + '”? Dejará de aplicarse en caja.'
+    "
+    [confirmLabel]="actionTarget()?.action === 'finalizar' ? 'Finalizar' : 'Cancelar'"
+    [processing]="saving()"
+    (confirmed)="confirmAction()"
+    (cancelled)="actionTarget.set(null)"
+  />
+</section>

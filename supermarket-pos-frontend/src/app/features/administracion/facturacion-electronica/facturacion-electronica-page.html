@@ -1,0 +1,112 @@
+<section class="catalog-page">
+  <app-page-header
+    title="Facturación electrónica (LaFactura.co)"
+    description="Configura credenciales cifradas de LaFactura.co API Colombia v3.0 y monitorea los documentos enviados ante la DIAN."
+    [showBreadcrumb]="false"
+  />
+
+  @if (notice()) {
+    <p class="alert alert--success" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">{{ error() }}</p>
+  }
+
+  <section class="form-card">
+    <div class="form-card__heading">
+      <h2>Parametrización del proveedor tecnológico</h2>
+      <p>La clave de API se cifra con AES-256-GCM en el servidor y nunca se vuelve a mostrar en texto plano.</p>
+    </div>
+
+    <form class="fe-form" (ngSubmit)="saveConfig()">
+      <div class="fe-grid">
+        <label>
+          Ambiente
+          <select name="ambiente" [(ngModel)]="ambiente" [disabled]="loadingConfig()">
+            <option value="PRUEBAS">Pruebas / Habilitación</option>
+            <option value="PRODUCCION">Producción DIAN</option>
+          </select>
+        </label>
+        <label class="span-2">
+          URL API LaFactura.co (v3.0)
+          <input name="urlApi" maxlength="255" [(ngModel)]="urlApi" placeholder="https://wrk.tas-la.com/facturacion.v30/invoice/" />
+        </label>
+        <label>
+          Usuario API
+          <input name="usuarioApi" maxlength="150" [(ngModel)]="usuarioApi" autocomplete="off" />
+        </label>
+        <label>
+          Clave API {{ hasSavedPassword() ? '(configurada — dejar vacía para conservar)' : '' }}
+          <input name="claveApi" type="password" maxlength="200" [(ngModel)]="claveApi" autocomplete="new-password" placeholder="••••••••" />
+        </label>
+        <label>
+          Prefijo resolución
+          <input name="prefijoDefecto" maxlength="20" [(ngModel)]="prefijoDefecto" placeholder="SETP" />
+        </label>
+        <label>
+          Ciudad por defecto
+          <input name="ciudadDefecto" maxlength="100" [(ngModel)]="ciudadDefecto" />
+        </label>
+        <label>
+          Código DANE municipio
+          <input name="codigoMunicipioDefecto" maxlength="10" [(ngModel)]="codigoMunicipioDefecto" placeholder="11001" />
+        </label>
+        <label>
+          Nota por defecto
+          <input name="notaDefecto" maxlength="250" [(ngModel)]="notaDefecto" placeholder="Opcional" />
+        </label>
+      </div>
+
+      <div class="fe-checks">
+        <label class="check"><input type="checkbox" name="habilitado" [(ngModel)]="habilitado" /> Habilitar emisión de facturación electrónica</label>
+        <label class="check"><input type="checkbox" name="envioAutomatico" [(ngModel)]="envioAutomatico" /> Transmitir automáticamente al finalizar venta electrónica</label>
+      </div>
+
+      <div class="fe-actions">
+        <button class="btn-save" type="submit" [disabled]="savingConfig() || loadingConfig()">
+          {{ savingConfig() ? 'Guardando…' : 'Guardar configuración' }}
+        </button>
+      </div>
+    </form>
+  </section>
+
+  <section class="form-card">
+    <div class="form-card__heading">
+      <h2>Documentos electrónicos emitidos</h2>
+      <p>Consulta el estado DIAN (`tascode` / `CUFE`), reintenta envíos fallidos o verifica el estado en LaFactura.co.</p>
+    </div>
+
+    <div class="toolbar fe-toolbar">
+      <app-search-input
+        label="Buscar documentos"
+        placeholder="Consecutivo, cliente, CUFE o tascode"
+        (searchChange)="onSearch($event)"
+      />
+      <label class="fe-filter">
+        Estado DIAN
+        <select [ngModel]="estadoFilter()" (ngModelChange)="onEstadoFilterChange($event)">
+          <option value="">Todos</option>
+          <option value="ACEPTADA">Aceptada</option>
+          <option value="PENDIENTE">Pendiente</option>
+          <option value="ENVIANDO">Enviando</option>
+          <option value="RECHAZADA">Rechazada</option>
+          <option value="ERROR_CONEXION">Error de conexión</option>
+        </select>
+      </label>
+    </div>
+
+    <app-data-table
+      [columns]="columns"
+      [rows]="rows()"
+      [actions]="actions"
+      [loading]="loadingDocs() || actionBusy()"
+      [page]="docsPage().number"
+      [pageSize]="docsPage().size"
+      [totalElements]="docsPage().totalElements"
+      [totalPages]="docsPage().totalPages"
+      emptyMessage="Aún no hay documentos electrónicos registrados."
+      (actionSelected)="onAction($event)"
+      (pageChange)="onPageChange($event)"
+    />
+  </section>
+</section>

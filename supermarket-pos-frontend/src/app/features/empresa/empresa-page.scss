@@ -1,0 +1,13 @@
+:host { display:block; }
+.empresa-page { display:grid; gap:1rem; }
+.empresa-card { display:grid; gap:1.25rem; padding:1.2rem; border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-card); }
+.empresa-card__heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; }
+.empresa-card__heading h2 { margin:0; font-size:1.05rem; }
+.empresa-card__heading p { margin:.4rem 0 0; color:var(--color-text-secondary); font-size:.82rem; line-height:1.45; }
+.empresa-state { flex:0 0 auto; padding:.35rem .65rem; border-radius:999px; background:#e9f7ed; color:var(--color-success); font-size:.75rem; font-weight:700; }
+.empresa-state--inactive { background:#f1f4f7; color:var(--color-text-secondary); }
+.empresa-message { display:flex; align-items:center; justify-content:space-between; gap:.75rem; margin:0; padding:.8rem 1rem; border-radius:var(--radius-control); color:var(--color-text-secondary); }
+.empresa-message--success { border:1px solid #b7e4c2; background:#effaf1; color:#176b32; }
+.empresa-message--error { border:1px solid #f2c7c4; background:#fff4f3; color:#8f1d18; }
+.empresa-message button { border:0; background:transparent; color:inherit; font-weight:700; text-decoration:underline; cursor:pointer; }
+@media(max-width:560px) { .empresa-card__heading { flex-direction:column; } }

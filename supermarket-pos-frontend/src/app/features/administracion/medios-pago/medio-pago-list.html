@@ -1,0 +1,97 @@
+<section class="catalog-page">
+  <app-page-header
+    title="Medios de pago"
+    description="Configura los medios de pago habilitados en caja registradora y pagos a proveedores."
+    actionLabel="Nuevo medio de pago"
+    [showBreadcrumb]="false"
+    (actionClicked)="openCreate()"
+  />
+
+  @if (notice()) {
+    <p class="alert alert--success" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">
+      {{ error() }}
+      <button type="button" (click)="load()">Reintentar</button>
+    </p>
+  }
+
+  @if (editing() !== undefined) {
+    <section class="form-card">
+      <div class="form-card__heading">
+        <h2>{{ editing() ? 'Editar medio de pago' : 'Crear medio de pago' }}</h2>
+        <p>Define un código único (ej. EFECTIVO, NEQUI, TARJETA_DEBITO) e indica si en caja exige número de referencia.</p>
+      </div>
+      <app-medio-pago-form
+        [record]="editing() ?? null"
+        [processing]="saving()"
+        (saved)="save($event)"
+        (cancelled)="editing.set(undefined)"
+      />
+    </section>
+  } @else {
+    @if (details(); as medio) {
+      <section class="detail-card">
+        <div class="detail-card__heading">
+          <h2>Detalle de medio de pago</h2>
+          <button type="button" (click)="details.set(null)">Cerrar</button>
+        </div>
+        <dl class="detail-list">
+          <div><dt>ID</dt><dd>{{ medio.id }}</dd></div>
+          <div><dt>Código</dt><dd>{{ medio.codigo }}</dd></div>
+          <div><dt>Descripción</dt><dd>{{ medio.descripcion }}</dd></div>
+          <div><dt>Requiere referencia</dt><dd>{{ medio.requiereReferencia ? 'Sí (obligatoria)' : 'No' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ medio.activo ? 'Activo' : 'Inactivo' }}</dd></div>
+        </dl>
+      </section>
+    }
+
+    <div class="toolbar">
+      <div class="toolbar__filters">
+        <app-search-input
+          label="Buscar medios de pago"
+          placeholder="Código o descripción"
+          (searchChange)="onSearch($event)"
+        />
+        <label class="status-filter" for="mp-status-filter">
+          Estado
+          <select id="mp-status-filter" [value]="statusFilter()" (change)="onStatusFilterChange($event)">
+            <option value="ALL">Todos</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </label>
+      </div>
+      <p>Solo los medios de pago activos aparecen disponibles al cobrar en caja.</p>
+    </div>
+
+    <app-data-table
+      [columns]="columns"
+      [rows]="tableRows()"
+      [actions]="actions"
+      [loading]="loading()"
+      [page]="pageData().number"
+      [pageSize]="pageData().size"
+      [totalElements]="pageData().totalElements"
+      [totalPages]="pageData().totalPages"
+      [emptyMessage]="search() ? 'No se encontraron medios de pago para la búsqueda.' : 'Aún no hay medios de pago registrados.'"
+      (actionSelected)="onAction($event)"
+      (pageChange)="onPageChange($event)"
+    />
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="pendingStatus() !== null"
+  [title]="pendingStatus()?.activo ? 'Inactivar medio de pago' : 'Activar medio de pago'"
+  [message]="
+    pendingStatus()?.activo
+      ? 'El medio de pago dejará de ofrecerse en caja registradora.'
+      : 'El medio de pago volverá a estar habilitado para cobros y abonos.'
+  "
+  [confirmLabel]="pendingStatus()?.activo ? 'Inactivar' : 'Activar'"
+  [processing]="saving()"
+  (confirmed)="confirmChangeStatus()"
+  (cancelled)="pendingStatus.set(null)"
+/>

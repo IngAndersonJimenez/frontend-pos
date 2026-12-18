@@ -1,0 +1,460 @@
+<section class="dev-page" aria-labelledby="dev-title">
+  @if (creatingMode() === 'VENTA') {
+    <header class="dev-header">
+      <div>
+        <button class="btn-back" type="button" [disabled]="saving()" (click)="closeCreate()">← Volver a devoluciones</button>
+        <p class="eyebrow">Devolución de clientes</p>
+        <h1 id="dev-title">Nueva devolución de venta</h1>
+        <p class="subtitle">Selecciona los productos devueltos, su estado (vendible o merma) y si se reintegra efectivo desde caja.</p>
+      </div>
+    </header>
+
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <section class="card">
+      <div class="form-grid-2">
+        <label>
+          Factura de venta (PAGADA) *
+          <select name="selectedSaleId" [ngModel]="selectedSaleId" (ngModelChange)="onSelectSale($event ? +$event : null)">
+            <option [ngValue]="null">Selecciona una factura pagada…</option>
+            @for (s of paidSales(); track s.id) {
+              <option [ngValue]="s.id">
+                {{ s.consecutivo }} · {{ s.nombreCliente || 'Consumidor final' }} · {{ s.total | currency: 'COP':'symbol-narrow':'1.0-0' }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          Motivo de devolución *
+          <input name="saleMotivo" maxlength="220" placeholder="Ej. Producto defectuoso, cambio de referencia…" [(ngModel)]="saleMotivo" />
+        </label>
+      </div>
+
+      @if (selectedSale(); as sale) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="num">Vendido</th>
+                <th class="num">Cant. devolver</th>
+                <th>Estado producto</th>
+                <th>Reingresa stock</th>
+                <th class="num">Subtotal dev.</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of saleLines; track line.detalleVentaId) {
+                <tr>
+                  <td><strong>{{ line.descripcion }}</strong> <small class="mono">· {{ line.sku }}</small></td>
+                  <td class="num">{{ line.cantidadVendida }}</td>
+                  <td class="num">
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      [max]="line.cantidadVendida"
+                      step="0.001"
+                      [(ngModel)]="line.cantidadDevolver"
+                    />
+                  </td>
+                  <td>
+                    <select [(ngModel)]="line.estadoProducto" (ngModelChange)="onSaleProductStateChange(line)">
+                      @for (st of productStates; track st.value) {
+                        <option [value]="st.value">{{ st.label }}</option>
+                      }
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      type="checkbox"
+                      [(ngModel)]="line.reintegrarInventario"
+                      [disabled]="line.estadoProducto !== 'VENDIBLE'"
+                    />
+                  </td>
+                  <td class="num">
+                    <strong>{{ (line.cantidadDevolver * line.valorUnitarioEfectivo) | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="options-box">
+          <label class="check-row">
+            <input type="checkbox" [(ngModel)]="saleProcessNow" />
+            <span>Procesar inmediatamente (afectar inventario y caja de forma atómica)</span>
+          </label>
+          @if (saleProcessNow) {
+            <label class="check-row">
+              <input type="checkbox" [(ngModel)]="saleRefundCash" [disabled]="!openCashSession()" />
+              <span>
+                Reintegrar efectivo desde sesión de caja abierta
+                @if (openCashSession(); as cs) {
+                  <strong class="ok-text">(Sesión #{{ cs.id }} activa)</strong>
+                } @else {
+                  <strong class="warn-text">(No hay caja abierta; se procesará sin salida de efectivo)</strong>
+                }
+              </span>
+            </label>
+          }
+        </div>
+
+        <footer class="form-footer">
+          <div class="total-box">
+            <span>Total devolución</span>
+            <strong>{{ saleDraftTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeCreate()">Cancelar</button>
+            <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitSaleReturn()">
+              {{ saving() ? 'Guardando…' : (saleProcessNow ? 'Registrar y procesar' : 'Guardar borrador') }}
+            </button>
+          </div>
+        </footer>
+      } @else if (loading()) {
+        <p class="empty">Cargando detalle de factura…</p>
+      }
+    </section>
+  } @else if (creatingMode() === 'COMPRA') {
+    <header class="dev-header">
+      <div>
+        <button class="btn-back" type="button" [disabled]="saving()" (click)="closeCreate()">← Volver a devoluciones</button>
+        <p class="eyebrow">Devolución a proveedores</p>
+        <h1 id="dev-title">Nueva devolución de compra</h1>
+        <p class="subtitle">Descuenta mercancía devuelta al proveedor desde bodega y reduce automáticamente la Cuenta por Pagar asociada.</p>
+      </div>
+    </header>
+
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <section class="card">
+      <div class="form-grid-2">
+        <label>
+          Factura de compra (CONTABILIZADA) *
+          <select name="selectedPurchaseId" [ngModel]="selectedPurchaseId" (ngModelChange)="onSelectPurchase($event ? +$event : null)">
+            <option [ngValue]="null">Selecciona una compra contabilizada…</option>
+            @for (c of postedPurchases(); track c.id) {
+              <option [ngValue]="c.id">
+                {{ c.numeroFactura }} · {{ c.nombreProveedor }} · {{ c.total | currency: 'COP':'symbol-narrow':'1.0-0' }}
+              </option>
+            }
+          </select>
+        </label>
+        <label>
+          Motivo de devolución *
+          <input name="purchaseMotivo" maxlength="220" placeholder="Ej. Mercancía averiada, lote próximo a vencer…" [(ngModel)]="purchaseMotivo" />
+        </label>
+      </div>
+
+      @if (selectedPurchase(); as compra) {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th class="num">Comprado</th>
+                <th class="num">Costo unit.</th>
+                <th class="num">Cant. devolver</th>
+                <th class="num">Subtotal dev.</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (line of purchaseLines; track line.detalleCompraId) {
+                <tr>
+                  <td><strong>{{ line.descripcion }}</strong> <small class="mono">· {{ line.sku }}</small></td>
+                  <td class="num">{{ line.cantidadComprada }}</td>
+                  <td class="num">{{ line.costoUnitarioEfectivo | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  <td class="num">
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      [max]="line.cantidadComprada"
+                      step="0.001"
+                      [(ngModel)]="line.cantidadDevolver"
+                    />
+                  </td>
+                  <td class="num">
+                    <strong>{{ (line.cantidadDevolver * line.costoUnitarioEfectivo) | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="options-box">
+          <label class="check-row">
+            <input type="checkbox" [(ngModel)]="purchaseProcessNow" />
+            <span>Procesar inmediatamente (registrar salida DEVOLUCION_COMPRA y ajustar CxP)</span>
+          </label>
+          @if (purchaseProcessNow) {
+            <div class="form-grid-2">
+              <label>
+                Bodega de salida *
+                <select [(ngModel)]="purchaseBodegaId">
+                  <option [ngValue]="null">Selecciona bodega…</option>
+                  @for (b of purchaseWarehouses(); track b.id) {
+                    <option [ngValue]="b.id">{{ b.codigo }} · {{ b.nombre }}</option>
+                  }
+                </select>
+              </label>
+              <label class="check-row check-row--end">
+                <input type="checkbox" [(ngModel)]="purchaseAdjustCxp" />
+                <span>Descontar del saldo de la Cuenta por Pagar asociada</span>
+              </label>
+            </div>
+          }
+        </div>
+
+        <footer class="form-footer">
+          <div class="total-box">
+            <span>Total devolución</span>
+            <strong>{{ purchaseDraftTotal() | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeCreate()">Cancelar</button>
+            <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitPurchaseReturn()">
+              {{ saving() ? 'Guardando…' : (purchaseProcessNow ? 'Registrar y procesar' : 'Guardar borrador') }}
+            </button>
+          </div>
+        </footer>
+      } @else if (loading()) {
+        <p class="empty">Cargando líneas de la compra…</p>
+      }
+    </section>
+  } @else {
+    <header class="dev-header">
+      <div>
+        <p class="eyebrow">Operaciones · Inventario y Caja</p>
+        <h1 id="dev-title">Devoluciones de venta y compra</h1>
+        <p class="subtitle">Registra y procesa devoluciones de clientes (reintegro de stock y caja) y devoluciones a proveedores (salida de bodega y ajuste de CxP).</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn--primary" type="button" (click)="openCreateSale()">+ Devolución de venta</button>
+        @if (canAccessPurchases) {
+          <button class="btn btn--secondary" type="button" (click)="openCreatePurchase()">+ Devolución de compra</button>
+        }
+      </div>
+    </header>
+
+    @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
+    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab-pill" [class.tab-pill--active]="activeTab() === 'VENTAS'" (click)="switchTab('VENTAS')">
+        Devoluciones de venta ({{ saleReturns().length }})
+      </button>
+      @if (canAccessPurchases) {
+        <button type="button" class="tab-pill" [class.tab-pill--active]="activeTab() === 'COMPRAS'" (click)="switchTab('COMPRAS')">
+          Devoluciones de compra ({{ purchaseReturns().length }})
+        </button>
+      }
+    </div>
+
+    @if (activeTab() === 'VENTAS') {
+      @if (detailSale(); as dev) {
+        <section class="card card--detail">
+          <div class="card__head">
+            <div>
+              <h2>Detalle devolución de venta #{{ dev.id }} · {{ dev.consecutivoFactura }}</h2>
+              <p class="muted">{{ dev.motivo }} · {{ dev.fecha | date: 'dd/MM/yyyy HH:mm' }}</p>
+            </div>
+            <button class="link-btn" type="button" (click)="detailSale.set(null)">Cerrar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Producto</th><th class="num">Cant.</th><th>Estado</th><th>Reingresa</th><th class="num">Total</th></tr></thead>
+              <tbody>
+                @for (l of dev.lineas; track l.id) {
+                  <tr>
+                    <td>{{ l.descripcion }} <small class="mono">· {{ l.sku }}</small></td>
+                    <td class="num">{{ l.cantidad }}</td>
+                    <td>{{ l.estadoProducto }}</td>
+                    <td>{{ l.reintegrarInventario ? 'Sí' : 'No' }}</td>
+                    <td class="num">{{ l.valorTotal | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (dev.estado === 'BORRADOR' || dev.estado === 'APROBADA') {
+            <div class="btn-group">
+              <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="processExistingSaleReturn(dev, false)">
+                Procesar (solo inventario)
+              </button>
+              @if (openCashSession(); as cs) {
+                <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="processExistingSaleReturn(dev, true)">
+                  Procesar + reintegrar efectivo (Sesión #{{ cs.id }})
+                </button>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <section class="card">
+        @if (loading()) {
+          <p class="empty">Consultando devoluciones de venta…</p>
+        } @else if (!saleReturns().length) {
+          <p class="empty">Aún no hay devoluciones de venta registradas.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Factura</th><th>Fecha</th><th>Motivo</th><th class="num">Total</th><th>Estado</th><th>Acciones</th></tr>
+              </thead>
+              <tbody>
+                @for (dev of saleReturns(); track dev.id) {
+                  <tr>
+                    <td class="mono">#{{ dev.id }}</td>
+                    <td class="mono"><strong>{{ dev.consecutivoFactura }}</strong></td>
+                    <td>{{ dev.fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+                    <td>{{ dev.motivo }}</td>
+                    <td class="num"><strong>{{ dev.valorTotal | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong></td>
+                    <td>
+                      <span class="pill" [class.pill--ok]="dev.estado === 'PROCESADA'" [class.pill--warn]="dev.estado === 'BORRADOR' || dev.estado === 'APROBADA'" [class.pill--danger]="dev.estado === 'ANULADA'">
+                        {{ dev.estado }}
+                      </span>
+                    </td>
+                    <td class="row-actions">
+                      <button class="link-btn" type="button" (click)="detailSale.set(dev)">Detalle</button>
+                      @if (dev.estado === 'BORRADOR' || dev.estado === 'APROBADA') {
+                        <button class="link-btn link-btn--danger" type="button" (click)="cancelTarget.set({ kind: 'VENTA', id: dev.id, ref: dev.consecutivoFactura })">Anular</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (saleTotalPages() > 1) {
+            <footer class="pager">
+              <button class="btn btn--secondary" type="button" [disabled]="salePage() <= 0" (click)="loadSaleReturns(salePage() - 1)">Anterior</button>
+              <span>Página {{ salePage() + 1 }} de {{ saleTotalPages() }}</span>
+              <button class="btn btn--secondary" type="button" [disabled]="salePage() + 1 >= saleTotalPages()" (click)="loadSaleReturns(salePage() + 1)">Siguiente</button>
+            </footer>
+          }
+        }
+      </section>
+    } @else {
+      @if (processPurchaseTarget(); as target) {
+        <section class="card card--detail">
+          <div class="card__head">
+            <div>
+              <h2>Procesar devolución de compra #{{ target.id }} · {{ target.numeroFactura }}</h2>
+              <p class="muted">Selecciona la bodega desde la cual sale la mercancía devuelta a {{ target.proveedor }}.</p>
+            </div>
+            <button class="link-btn" type="button" (click)="processPurchaseTarget.set(null)">Cerrar</button>
+          </div>
+          <div class="form-grid-2">
+            <label>
+              Bodega de salida *
+              <select [(ngModel)]="processPurchaseBodegaId">
+                <option [ngValue]="null">Selecciona bodega…</option>
+                @for (b of processWarehouses(); track b.id) {
+                  <option [ngValue]="b.id">{{ b.codigo }} · {{ b.nombre }}</option>
+                }
+              </select>
+            </label>
+            <label class="check-row check-row--end">
+              <input type="checkbox" [(ngModel)]="processPurchaseAdjustCxp" />
+              <span>Descontar del saldo de la Cuenta por Pagar asociada</span>
+            </label>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="confirmProcessPurchase()">
+              {{ saving() ? 'Procesando…' : 'Confirmar y procesar' }}
+            </button>
+          </div>
+        </section>
+      }
+
+      @if (detailPurchase(); as dev) {
+        <section class="card card--detail">
+          <div class="card__head">
+            <div>
+              <h2>Detalle devolución de compra #{{ dev.id }} · {{ dev.numeroFactura }}</h2>
+              <p class="muted">{{ dev.proveedor }} · {{ dev.motivo }}</p>
+            </div>
+            <button class="link-btn" type="button" (click)="detailPurchase.set(null)">Cerrar</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Producto</th><th class="num">Cant.</th><th class="num">Costo unit.</th><th class="num">Total</th></tr></thead>
+              <tbody>
+                @for (l of dev.lineas; track l.id) {
+                  <tr>
+                    <td>{{ l.descripcion }} <small class="mono">· {{ l.sku }}</small></td>
+                    <td class="num">{{ l.cantidad }}</td>
+                    <td class="num">{{ l.costoUnitario | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                    <td class="num">{{ l.valorTotal | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </section>
+      }
+
+      <section class="card">
+        @if (loading()) {
+          <p class="empty">Consultando devoluciones de compra…</p>
+        } @else if (!purchaseReturns().length) {
+          <p class="empty">Aún no hay devoluciones de compra registradas.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Factura</th><th>Proveedor</th><th>Fecha</th><th>Motivo</th><th class="num">Total</th><th>Estado</th><th>Acciones</th></tr>
+              </thead>
+              <tbody>
+                @for (dev of purchaseReturns(); track dev.id) {
+                  <tr>
+                    <td class="mono">#{{ dev.id }}</td>
+                    <td class="mono"><strong>{{ dev.numeroFactura }}</strong></td>
+                    <td>{{ dev.proveedor }}</td>
+                    <td>{{ dev.fecha | date: 'dd/MM/yyyy HH:mm' }}</td>
+                    <td>{{ dev.motivo }}</td>
+                    <td class="num"><strong>{{ dev.valorTotal | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong></td>
+                    <td>
+                      <span class="pill" [class.pill--ok]="dev.estado === 'PROCESADA'" [class.pill--warn]="dev.estado === 'BORRADOR' || dev.estado === 'APROBADA'" [class.pill--danger]="dev.estado === 'ANULADA'">
+                        {{ dev.estado }}
+                      </span>
+                    </td>
+                    <td class="row-actions">
+                      <button class="link-btn" type="button" (click)="detailPurchase.set(dev)">Detalle</button>
+                      @if (dev.estado === 'BORRADOR' || dev.estado === 'APROBADA') {
+                        <button class="link-btn" type="button" (click)="openProcessPurchase(dev)">Procesar</button>
+                        <button class="link-btn link-btn--danger" type="button" (click)="cancelTarget.set({ kind: 'COMPRA', id: dev.id, ref: dev.numeroFactura })">Anular</button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (purchaseTotalPages() > 1) {
+            <footer class="pager">
+              <button class="btn btn--secondary" type="button" [disabled]="purchasePage() <= 0" (click)="loadPurchaseReturns(purchasePage() - 1)">Anterior</button>
+              <span>Página {{ purchasePage() + 1 }} de {{ purchaseTotalPages() }}</span>
+              <button class="btn btn--secondary" type="button" [disabled]="purchasePage() + 1 >= purchaseTotalPages()" (click)="loadPurchaseReturns(purchasePage() + 1)">Siguiente</button>
+            </footer>
+          }
+        }
+      </section>
+    }
+  }
+
+  <app-confirm-dialog
+    [open]="cancelTarget() !== null"
+    title="Anular borrador de devolución"
+    [message]="'¿Confirmas anular el borrador de devolución #' + (cancelTarget()?.id ?? '') + ' de ' + (cancelTarget()?.ref ?? '') + '?'"
+    confirmLabel="Sí, anular"
+    [processing]="saving()"
+    (confirmed)="confirmCancel()"
+    (cancelled)="cancelTarget.set(null)"
+  />
+</section>

@@ -1,0 +1,163 @@
+<section class="catalog-page">
+  <app-page-header
+    title="Productos"
+    description="Administra el catálogo de productos, códigos de barras, presentaciones, impuestos e historial de precios."
+    actionLabel="Nuevo producto"
+    [showBreadcrumb]="false"
+    (actionClicked)="openCreate()"
+  />
+
+  @if (notice()) {
+    <p class="alert alert--success" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">
+      {{ error() }} <button type="button" (click)="load()">Reintentar</button>
+    </p>
+  }
+
+  @if (editing() !== undefined) {
+    <section class="form-card">
+      <div class="form-card__heading">
+        <h2>{{ editing() ? 'Editar producto' : 'Crear producto' }}</h2>
+        <p>Configura datos comerciales, precio vigente, códigos de barras, presentaciones e impuestos.</p>
+      </div>
+      <app-producto-form
+        [record]="editing() ?? null"
+        [processing]="saving()"
+        [marcas]="marcas()"
+        [categorias]="categorias()"
+        [medidas]="medidas()"
+        [impuestos]="impuestos()"
+        [agrupaciones]="agrupaciones()"
+        [priceHistory]="priceHistory()"
+        [priceHistoryLoading]="priceHistoryLoading()"
+        (saved)="save($event)"
+        (cancelled)="editing.set(undefined)"
+      />
+    </section>
+  } @else {
+    @if (detailLoading()) {
+      <p class="alert" role="status">Cargando detalle del producto…</p>
+    }
+    @if (details(); as detail) {
+      <section class="detail-card">
+        <div class="detail-card__heading">
+          <h2>Detalle: {{ detail.sku }} · {{ detail.descripcion }}</h2>
+          <button type="button" (click)="details.set(null)">Cerrar</button>
+        </div>
+        <dl class="detail-list">
+          <div><dt>SKU</dt><dd>{{ detail.sku }}</dd></div>
+          <div><dt>Nombre factura</dt><dd>{{ detail.nombreFactura || '—' }}</dd></div>
+          <div><dt>Medida base</dt><dd>{{ measureLabel(detail.medidaInventarioId) }}</dd></div>
+          <div><dt>Precio venta</dt><dd>{{ detail.precioVenta === null ? 'Sin precio' : money(detail.precioVenta) }}</dd></div>
+          <div><dt>Fracción / FEFO</dt><dd>{{ detail.permiteFraccion ? 'Fraccionable' : 'Entero' }} · {{ detail.controlaVencimiento ? 'Controla vencimiento' : 'Sin vencimiento' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ detail.activo ? 'Activo' : 'Inactivo' }}</dd></div>
+        </dl>
+
+        @if (detail.codigosBarras.length) {
+          <div class="detail-sub">
+            <h3>Códigos de barras</h3>
+            <p>
+              @for (c of detail.codigosBarras; track c.id) {
+                <span class="chip">{{ c.codigoBarras }} ({{ c.tipoCodigo }}){{ c.principal ? ' ★' : '' }}</span>
+              }
+            </p>
+          </div>
+        }
+        @if (detail.presentaciones.length) {
+          <div class="detail-sub">
+            <h3>Presentaciones</h3>
+            <p>
+              @for (pr of detail.presentaciones; track pr.id) {
+                <span class="chip">{{ pr.nombre }} · x{{ pr.factorABase }}</span>
+              }
+            </p>
+          </div>
+        }
+        @if (detail.impuestos.length) {
+          <div class="detail-sub">
+            <h3>Impuestos</h3>
+            <p>
+              @for (imp of detail.impuestos; track imp.impuestoId) {
+                <span class="chip">{{ taxLabel(imp.impuestoId) }}{{ imp.incluidoEnPrecio ? ' (incluido)' : '' }}</span>
+              }
+            </p>
+          </div>
+        }
+        @if (priceHistory().length) {
+          <div class="detail-sub">
+            <h3>Historial de precios</h3>
+            <div class="history-wrap">
+              <table>
+                <thead><tr><th>Inicio</th><th>Fin</th><th>Venta</th><th>Compra ref.</th><th>Motivo</th></tr></thead>
+                <tbody>
+                  @for (h of priceHistory(); track h.id) {
+                    <tr>
+                      <td>{{ h.fechaInicio | date: 'short' }}</td>
+                      <td>{{ h.fechaFin ? (h.fechaFin | date: 'short') : 'Vigente' }}</td>
+                      <td>{{ money(h.precioVenta) }}</td>
+                      <td>{{ money(h.precioCompraReferencia) }}</td>
+                      <td>{{ h.motivo || '—' }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <div class="toolbar product-toolbar">
+      <app-search-input
+        label="Buscar productos"
+        placeholder="SKU, descripción o nombre en factura"
+        (searchChange)="onSearch($event)"
+      />
+      <div class="filters">
+        <label>
+          Categoría
+          <select [ngModel]="categoryFilter()" (ngModelChange)="onCategoryFilterChange($event)">
+            <option [ngValue]="null">Todas</option>
+            @for (cat of categorias(); track cat.id) {
+              <option [ngValue]="cat.id">{{ cat.descripcion }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Estado
+          <select [ngModel]="statusFilter()" (ngModelChange)="onStatusFilterChange($event)">
+            <option value="ALL">Todos</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <app-data-table
+      [columns]="columns"
+      [rows]="tableRows()"
+      [actions]="actions"
+      [loading]="loading()"
+      [page]="pageData().number"
+      [pageSize]="pageData().size"
+      [totalElements]="pageData().totalElements"
+      [totalPages]="pageData().totalPages"
+      [emptyMessage]="search() || categoryFilter() || statusFilter() !== 'ALL' ? 'No se encontraron productos con los filtros aplicados.' : 'Aún no hay productos registrados.'"
+      (actionSelected)="onAction($event)"
+      (pageChange)="onPageChange($event)"
+    />
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="pendingStatus() !== null"
+  [title]="pendingStatus()?.activo ? 'Inactivar producto' : 'Activar producto'"
+  [message]="pendingStatus()?.activo ? 'El producto dejará de estar disponible para la venta en POS.' : 'El producto volverá a estar activo en el catálogo.'"
+  [confirmLabel]="pendingStatus()?.activo ? 'Inactivar' : 'Activar'"
+  [processing]="saving()"
+  (confirmed)="confirmChangeStatus()"
+  (cancelled)="pendingStatus.set(null)"
+/>

@@ -1,0 +1,40 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="mp-codigo">Código <span>*</span>
+    <input
+      id="mp-codigo"
+      formControlName="codigo"
+      maxlength="30"
+      autocomplete="off"
+      placeholder="Ej. NEQUI, DAVIPLATA, BONO_REGALO"
+    />
+    @if (form.controls.codigo.touched && (form.controls.codigo.hasError('required') || form.controls.codigo.hasError('pattern'))) {
+      <small>El código es obligatorio.</small>
+    }
+    @if (form.controls.codigo.touched && form.controls.codigo.hasError('maxlength')) {
+      <small>Máximo 30 caracteres.</small>
+    }
+  </label>
+
+  <label for="mp-descripcion">Descripción <span>*</span>
+    <input
+      id="mp-descripcion"
+      formControlName="descripcion"
+      maxlength="80"
+      autocomplete="off"
+      placeholder="Nombre visible en caja (ej. Nequi QR)"
+    />
+    @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) {
+      <small>La descripción es obligatoria.</small>
+    }
+    @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) {
+      <small>Máximo 80 caracteres.</small>
+    }
+  </label>
+
+  <label class="checkbox-field" for="mp-referencia">
+    <input id="mp-referencia" type="checkbox" formControlName="requiereReferencia" />
+    <span>Requiere referencia obligatoria al cobrar (número de aprobación, comprobante o voucher)</span>
+  </label>
+
+  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

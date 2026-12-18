@@ -1,0 +1,224 @@
+<section class="dashboard" aria-label="Resumen operativo del supermercado">
+  <div class="dashboard__intro">
+    <div>
+      <p class="dashboard__eyebrow">Resumen operativo en vivo</p>
+      <h2>Tu operación, de un vistazo</h2>
+      <p class="dashboard__description">
+        Indicadores reales de ventas, caja, alertas de inventario y cartera de proveedores.
+      </p>
+    </div>
+
+    <div class="dashboard__controls">
+      <div class="period-group" role="group" aria-label="Periodo de análisis">
+        @for (days of periods; track days) {
+          <button
+            type="button"
+            class="period-btn"
+            [class.period-btn--active]="selectedPeriod() === days"
+            [disabled]="loading()"
+            (click)="selectPeriod(days)"
+          >
+            {{ days }} días
+          </button>
+        }
+      </div>
+      <button type="button" class="refresh-btn" [disabled]="loading()" (click)="load()">
+        {{ loading() ? 'Actualizando…' : 'Actualizar' }}
+      </button>
+    </div>
+  </div>
+
+  @if (error()) {
+    <p class="alert-error" role="alert">
+      {{ error() }}
+      <button type="button" (click)="load()">Reintentar</button>
+    </p>
+  }
+
+  @if (data(); as res) {
+    <div class="indicator-grid" aria-label="Indicadores clave del día">
+      <article class="indicator-card">
+        <div class="indicator-card__topline">
+          <span>Ventas hoy</span>
+          <span class="indicator-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M3 3v18h18 M7 14l4-4 3 3 6-7 M16 6h4v4" /></svg>
+          </span>
+        </div>
+        <p class="indicator-card__value">{{ res.ventasHoy | currency: 'COP':'symbol-narrow':'1.0-0' }}</p>
+        <p class="indicator-card__note">
+          {{ res.transaccionesHoy }} venta(s) pagada(s) · Acumulado {{ res.diasPeriodo }}d:
+          <strong>{{ res.ventasPeriodo | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+        </p>
+      </article>
+
+      <article class="indicator-card">
+        <div class="indicator-card__topline">
+          <span>Ticket promedio hoy</span>
+          <span class="indicator-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z M9 8h6 M9 12h6" /></svg>
+          </span>
+        </div>
+        <p class="indicator-card__value">{{ res.ticketPromedioHoy | currency: 'COP':'symbol-narrow':'1.0-0' }}</p>
+        <p class="indicator-card__note">
+          {{ res.transaccionesPeriodo }} venta(s) en los últimos {{ res.diasPeriodo }} días
+        </p>
+      </article>
+
+      <article class="indicator-card" [class.indicator-card--ok]="res.cajasAbiertas > 0">
+        <div class="indicator-card__topline">
+          <span>Cajas abiertas</span>
+          <span class="indicator-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M3 7h18v12H3z M3 10h18 M7 15h4 M7 4v3 M17 4v3" /></svg>
+          </span>
+        </div>
+        <p class="indicator-card__value">{{ res.cajasAbiertas }}</p>
+        <p class="indicator-card__note">
+          @if (hasPermission('/ventas/control-caja')) {
+            <a routerLink="/ventas/control-caja" class="inline-link">Ir a control de caja →</a>
+          } @else {
+            Sesiones activas en la empresa
+          }
+        </p>
+      </article>
+
+      <article class="indicator-card" [class.indicator-card--danger]="res.cuentasPorPagarVencidas > 0 || res.lotesPorVencer30Dias > 0">
+        <div class="indicator-card__topline">
+          <span>Alertas y cartera CxP</span>
+          <span class="indicator-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 9v4 M12 17h.01 M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+          </span>
+        </div>
+        <p class="indicator-card__value">{{ res.cuentasPorPagarPendiente | currency: 'COP':'symbol-narrow':'1.0-0' }}</p>
+        <p class="indicator-card__note">
+          {{ res.cuentasPorPagarVencidas }} CxP vencida(s) · {{ res.lotesPorVencer30Dias }} lote(s) ≤30d · {{ res.productosSinStock }} sin stock
+        </p>
+      </article>
+    </div>
+
+    <div class="alert-strip">
+      @if (hasPermission('/compras/cuentas-por-pagar')) {
+        <a routerLink="/compras/cuentas-por-pagar" class="alert-chip" [class.alert-chip--danger]="res.cuentasPorPagarVencidas > 0">
+          <span>CxP vencidas</span>
+          <strong>{{ res.cuentasPorPagarVencidas }} ({{ res.cuentasPorPagarVencido | currency: 'COP':'symbol-narrow':'1.0-0' }})</strong>
+        </a>
+      }
+      @if (hasPermission('/inventario')) {
+        <a routerLink="/inventario" class="alert-chip" [class.alert-chip--warn]="res.lotesPorVencer30Dias > 0">
+          <span>Lotes por vencer (30 días)</span>
+          <strong>{{ res.lotesPorVencer30Dias }}</strong>
+        </a>
+        <a routerLink="/inventario" class="alert-chip" [class.alert-chip--warn]="res.productosSinStock > 0">
+          <span>Referencias sin stock</span>
+          <strong>{{ res.productosSinStock }}</strong>
+        </a>
+      }
+      <span class="updated-at">Actualizado {{ res.generadoEn | date: 'dd/MM HH:mm' }}</span>
+    </div>
+
+    <div class="charts-grid">
+      <section class="dashboard-panel" aria-labelledby="sales-chart-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="sales-chart-title">Ventas diarias</h3>
+            <p>Evolución de ingresos pagados y número de transacciones.</p>
+          </div>
+          <span class="dashboard-panel__period">Últimos {{ res.diasPeriodo }} días</span>
+        </div>
+
+        @if (hasSalesInPeriod()) {
+          <div echarts class="echart-box" [options]="salesChartOptions()" [initOpts]="chartInitOpts"></div>
+        } @else {
+          <div class="chart-empty" role="status">
+            <p class="chart-empty__title">Sin ventas registradas en los últimos {{ res.diasPeriodo }} días</p>
+            <p>Al registrar ventas en caja, la serie diaria aparecerá aquí automáticamente.</p>
+          </div>
+        }
+      </section>
+
+      <section class="dashboard-panel" aria-labelledby="payments-chart-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="payments-chart-title">Ventas por medio de pago</h3>
+            <p>Participación confirmada en el periodo.</p>
+          </div>
+          <span class="dashboard-panel__period">{{ res.diasPeriodo }}d</span>
+        </div>
+
+        @if (hasPaymentBreakdown()) {
+          <div echarts class="echart-box" [options]="paymentChartOptions()" [initOpts]="chartInitOpts"></div>
+        } @else {
+          <div class="chart-empty" role="status">
+            <p class="chart-empty__title">Sin pagos confirmados</p>
+            <p>No hay cobros en el rango seleccionado.</p>
+          </div>
+        }
+      </section>
+    </div>
+
+    <div class="dashboard__lower-grid">
+      <section class="dashboard-panel" aria-labelledby="top-products-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="top-products-title">Top 5 productos más vendidos</h3>
+            <p>Ranking por ingresos en los últimos {{ res.diasPeriodo }} días.</p>
+          </div>
+        </div>
+
+        @if (res.topProductos.length) {
+          <div class="top-table-wrap">
+            <table class="top-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="num">Unidades</th>
+                  <th class="num">Total vendido</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of res.topProductos; track p.productoId) {
+                  <tr>
+                    <td>
+                      <strong>{{ p.descripcion }}</strong>
+                      <small class="mono"> · {{ p.sku }}</small>
+                    </td>
+                    <td class="num">{{ p.cantidad | number: '1.0-2' }}</td>
+                    <td class="num"><strong>{{ p.total | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-inline">Aún no hay productos vendidos en este periodo.</p>
+        }
+      </section>
+
+      <section class="dashboard-panel quick-links" aria-labelledby="quick-links-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="quick-links-title">Accesos rápidos</h3>
+            <p>Módulos habilitados para tu cuenta</p>
+          </div>
+        </div>
+
+        <nav class="quick-links__list" aria-label="Acceso a módulos">
+          @for (link of quickLinks(); track link.path) {
+            <a [routerLink]="link.path" class="quick-link">
+              <span>
+                <strong>{{ link.label }}</strong>
+                <small>{{ link.hint }}</small>
+              </span>
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 12h14 M13 6l6 6-6 6" />
+              </svg>
+            </a>
+          }
+        </nav>
+      </section>
+    </div>
+  } @else if (loading()) {
+    <section class="dashboard-panel">
+      <p class="empty-inline">Cargando indicadores operativos en vivo…</p>
+    </section>
+  }
+</section>

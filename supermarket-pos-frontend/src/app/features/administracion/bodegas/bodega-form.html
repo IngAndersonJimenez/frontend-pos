@@ -1,0 +1,18 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="warehouse-code">Código <span>*</span>
+    <input id="warehouse-code" formControlName="codigo" maxlength="30" autocomplete="off" />
+    @if (form.controls.codigo.touched && (form.controls.codigo.hasError('required') || form.controls.codigo.hasError('pattern'))) { <small>El código es obligatorio.</small> }
+    @if (form.controls.codigo.touched && form.controls.codigo.hasError('maxlength')) { <small>Máximo 30 caracteres.</small> }
+  </label>
+  <label for="warehouse-name">Nombre <span>*</span>
+    <input id="warehouse-name" formControlName="nombre" maxlength="120" autocomplete="off" />
+    @if (form.controls.nombre.touched && (form.controls.nombre.hasError('required') || form.controls.nombre.hasError('pattern'))) { <small>El nombre es obligatorio.</small> }
+    @if (form.controls.nombre.touched && form.controls.nombre.hasError('maxlength')) { <small>Máximo 120 caracteres.</small> }
+  </label>
+  <label for="warehouse-type">Tipo <span>*</span>
+    <input id="warehouse-type" formControlName="tipo" maxlength="30" autocomplete="off" />
+    @if (form.controls.tipo.touched && (form.controls.tipo.hasError('required') || form.controls.tipo.hasError('pattern'))) { <small>El tipo es obligatorio.</small> }
+    @if (form.controls.tipo.touched && form.controls.tipo.hasError('maxlength')) { <small>Máximo 30 caracteres.</small> }
+  </label>
+  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

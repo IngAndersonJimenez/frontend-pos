@@ -1,0 +1,30 @@
+<section class="catalog-page">
+  <app-page-header title="Bodegas" description="Administra las bodegas asociadas a las sucursales." [showBreadcrumb]="false" actionLabel="Nueva bodega" [actionDisabled]="!selectedBranchId() || editing() !== undefined" (actionClicked)="openCreate()" />
+  @if (error()) { <p class="alert alert--error" role="alert">{{ error() }} <button type="button" (click)="retry()">Reintentar</button></p> }
+  @if (notice()) { <p class="alert alert--success" role="status">{{ notice() }}</p> }
+  <section class="form-card branch-selector">
+    <label for="warehouse-branch">Sucursal <span>*</span></label>
+    <select id="warehouse-branch" [value]="selectedBranchId() ?? ''" (change)="branchChanged($event)" [disabled]="loadingBranches()">
+      <option value="">{{ loadingBranches() ? 'Cargando sucursales…' : 'Selecciona una sucursal' }}</option>
+      @for (branch of branches(); track branch.id) { <option [value]="branch.id">{{ branch.codigo }} · {{ branch.nombre }}</option> }
+    </select>
+    @if (!loadingBranches() && !branches().length && !error()) { <p>No hay sucursales disponibles para esta empresa.</p> }
+  </section>
+  @if (editing() !== undefined) {
+    <section class="form-card">
+      <div class="form-card__heading"><h2>{{ editing() ? 'Editar bodega' : 'Crear bodega' }}</h2><p>La bodega se asociará a la sucursal seleccionada.</p></div>
+      <app-bodega-form [record]="editing() ?? null" [sucursalId]="selectedBranchId() ?? 0" [processing]="saving()" (saved)="save($event)" (cancelled)="editing.set(undefined)" />
+    </section>
+  } @else {
+    @if (details(); as bodega) {
+      <section class="detail-card">
+        <div class="detail-card__heading"><h2>Detalle de bodega</h2><button type="button" (click)="details.set(null)">Cerrar</button></div>
+        <dl class="detail-list"><div><dt>ID</dt><dd>{{ bodega.id }}</dd></div><div><dt>Sucursal</dt><dd>{{ bodega.sucursalId }}</dd></div><div><dt>Código</dt><dd>{{ bodega.codigo }}</dd></div><div><dt>Nombre</dt><dd>{{ bodega.nombre }}</dd></div><div><dt>Tipo</dt><dd>{{ bodega.tipo }}</dd></div><div><dt>Estado</dt><dd>{{ bodega.activo ? 'Activa' : 'Inactiva' }}</dd></div></dl>
+      </section>
+    }
+    @if (selectedBranchId()) {
+      <app-data-table [columns]="columns" [rows]="bodegas()" [actions]="actions" [loading]="loading()" [page]="0" [pageSize]="bodegas().length || 10" [totalElements]="bodegas().length" [totalPages]="bodegas().length ? 1 : 0" [emptyMessage]="'Esta sucursal aún no tiene bodegas registradas.'" (actionSelected)="onAction($event)" />
+    } @else if (!loadingBranches()) { <p class="alert">Selecciona una sucursal para consultar sus bodegas.</p> }
+  }
+</section>
+<app-confirm-dialog [open]="pendingStatus() !== null" [title]="pendingStatus()?.activo ? 'Inactivar bodega' : 'Activar bodega'" [message]="pendingStatus()?.activo ? 'La bodega dejará de estar activa para compras, inventario y ventas.' : 'La bodega volverá a estar activa.'" [confirmLabel]="pendingStatus()?.activo ? 'Inactivar' : 'Activar'" [processing]="saving()" (confirmed)="confirmChangeStatus()" (cancelled)="pendingStatus.set(null)" />

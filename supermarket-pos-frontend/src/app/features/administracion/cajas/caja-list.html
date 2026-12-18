@@ -1,0 +1,27 @@
+<section class="catalog-page">
+  <app-page-header title="Cajas registradoras" description="Consulta y administra las cajas registradoras de las sucursales de tu empresa." actionLabel="Nueva caja" [showBreadcrumb]="false" (actionClicked)="openCreate()" />
+  @if (notice()) { <p class="alert alert--success" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="alert alert--error" role="alert">{{ error() }} <button type="button" (click)="load()">Reintentar</button></p> }
+  @if (editing() !== undefined) {
+    <section class="form-card">
+      <div class="form-card__heading"><h2>{{ editing() ? 'Editar caja' : 'Crear caja' }}</h2><p>Asocia la caja a una sucursal y define su código y descripción.</p></div>
+      <app-caja-form [record]="editing() ?? null" [processing]="saving()" (saved)="save($event)" (cancelled)="editing.set(undefined)" />
+    </section>
+  } @else {
+    @if (details(); as caja) {
+      <section class="detail-card">
+        <div class="detail-card__heading"><h2>Detalle de caja</h2><button type="button" (click)="details.set(null)">Cerrar</button></div>
+        <dl class="detail-list">
+          <div><dt>ID</dt><dd>{{ caja.id }}</dd></div>
+          <div><dt>Código</dt><dd>{{ caja.codigo }}</dd></div>
+          <div><dt>Descripción</dt><dd>{{ caja.descripcion }}</dd></div>
+          <div><dt>Sucursal</dt><dd>{{ caja.sucursalCodigo }} · {{ caja.sucursalNombre }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ caja.activa ? 'Activa' : 'Inactiva' }}</dd></div>
+        </dl>
+      </section>
+    }
+    <div class="toolbar"><app-search-input label="Buscar cajas" placeholder="Código, descripción o sucursal" (searchChange)="onSearch($event)" /><p>La búsqueda se procesa en el backend y respeta la paginación.</p></div>
+    <app-data-table [columns]="columns" [rows]="pageData().content" [actions]="actions" [loading]="loading()" [page]="pageData().number" [pageSize]="pageData().size" [totalElements]="pageData().totalElements" [totalPages]="pageData().totalPages" [emptyMessage]="search() ? 'No se encontraron cajas para la búsqueda.' : 'Aún no hay cajas registradoras registradas.'" (actionSelected)="onAction($event)" (pageChange)="onPageChange($event)" />
+  }
+</section>
+<app-confirm-dialog [open]="pendingStatus() !== null" [title]="pendingStatus()?.activa ? 'Inactivar caja' : 'Activar caja'" [message]="pendingStatus()?.activa ? 'La caja no podrá abrir nuevas sesiones mientras esté inactiva.' : 'La caja volverá a estar activa para operar.'" [confirmLabel]="pendingStatus()?.activa ? 'Inactivar' : 'Activar'" [processing]="saving()" (confirmed)="confirmChangeStatus()" (cancelled)="pendingStatus.set(null)" />

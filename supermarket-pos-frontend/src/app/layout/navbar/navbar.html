@@ -1,0 +1,56 @@
+<header class="app-header">
+  <div class="app-header__main">
+    <button
+      class="app-header__menu-button"
+      type="button"
+      aria-label="Abrir o contraer navegación"
+      (click)="navigationToggle.emit()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+
+    <div class="app-header__page">
+      <app-breadcrumb class="app-header__breadcrumb" [currentLabel]="pageTitle" />
+      <div class="app-header__title-row">
+        <h1>{{ pageTitle }}</h1>
+        <span class="app-header__title-divider" aria-hidden="true"></span>
+        <p>{{ pageDescription }}</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-header__actions">
+    <button
+      class="app-header__notification"
+      type="button"
+      aria-label="Notificaciones no configuradas"
+      title="Notificaciones no configuradas"
+      disabled
+    >
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9 M10 21h4" />
+      </svg>
+    </button>
+
+    <div class="app-header__user" aria-label="Usuario autenticado">
+      <span class="app-header__avatar" aria-hidden="true">SP</span>
+      <span class="app-header__user-copy">
+        <strong>{{ authSession.session()?.email }}</strong>
+        <span>Usuario autenticado</span>
+      </span>
+    </div>
+    <button
+      class="app-header__logout"
+      type="button"
+      aria-label="Cerrar sesión"
+      title="Cerrar sesión"
+      (click)="logout()"
+    >
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M10 17l5-5-5-5M15 12H3M12 3h6a2 2 0 012 2v14a2 2 0 01-2 2h-6" />
+      </svg>
+    </button>
+  </div>
+</header>

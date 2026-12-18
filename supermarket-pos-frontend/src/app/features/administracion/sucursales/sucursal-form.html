@@ -1,0 +1,25 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="branch-code">Código <span>*</span>
+    <input id="branch-code" formControlName="codigo" maxlength="30" autocomplete="off" />
+    @if (form.controls.codigo.touched && (form.controls.codigo.hasError('required') || form.controls.codigo.hasError('pattern'))) { <small>El código es obligatorio.</small> }
+    @if (form.controls.codigo.touched && form.controls.codigo.hasError('maxlength')) { <small>Máximo 30 caracteres.</small> }
+  </label>
+  <label for="branch-name">Nombre <span>*</span>
+    <input id="branch-name" formControlName="nombre" maxlength="120" autocomplete="organization" />
+    @if (form.controls.nombre.touched && (form.controls.nombre.hasError('required') || form.controls.nombre.hasError('pattern'))) { <small>El nombre es obligatorio.</small> }
+    @if (form.controls.nombre.touched && form.controls.nombre.hasError('maxlength')) { <small>Máximo 120 caracteres.</small> }
+  </label>
+  <label for="branch-city">Ciudad
+    <input id="branch-city" formControlName="ciudad" maxlength="100" autocomplete="address-level2" />
+    @if (form.controls.ciudad.touched && form.controls.ciudad.hasError('maxlength')) { <small>Máximo 100 caracteres.</small> }
+  </label>
+  <label for="branch-phone">Teléfono
+    <input id="branch-phone" formControlName="telefono" maxlength="40" autocomplete="tel" />
+    @if (form.controls.telefono.touched && form.controls.telefono.hasError('maxlength')) { <small>Máximo 40 caracteres.</small> }
+  </label>
+  <label for="branch-address">Dirección
+    <input id="branch-address" formControlName="direccion" maxlength="220" autocomplete="street-address" />
+    @if (form.controls.direccion.touched && form.controls.direccion.hasError('maxlength')) { <small>Máximo 220 caracteres.</small> }
+  </label>
+  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

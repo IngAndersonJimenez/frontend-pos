@@ -1,0 +1,123 @@
+export type TipoCodigoBarras = 'EAN13' | 'EAN8' | 'UPC' | 'INTERNO' | 'OTRO';
+
+export interface CodigoBarras {
+  id: number;
+  codigoBarras: string;
+  tipoCodigo: TipoCodigoBarras | string;
+  factorConversion: number;
+  principal: boolean;
+  activo: boolean;
+}
+
+export interface CodigoBarrasRequest {
+  codigoBarras: string;
+  tipoCodigo: TipoCodigoBarras | string;
+  factorConversion: number;
+  principal: boolean;
+  activo: boolean;
+}
+
+export interface PresentacionProducto {
+  id: number;
+  nombre: string;
+  medidaId: number;
+  factorABase: number;
+  permiteCompra: boolean;
+  permiteVenta: boolean;
+  activo: boolean;
+}
+
+export interface PresentacionProductoRequest {
+  nombre: string;
+  medidaId: number;
+  factorABase: number;
+  permiteCompra: boolean;
+  permiteVenta: boolean;
+  activo: boolean;
+}
+
+export interface ProductoImpuesto {
+  impuestoId: number;
+  valorEspecifico: number | null;
+  incluidoEnPrecio: boolean;
+  activo: boolean;
+}
+
+export interface ProductoImpuestoRequest {
+  impuestoId: number;
+  valorEspecifico: number | null;
+  incluidoEnPrecio: boolean;
+  activo: boolean;
+}
+
+export interface PrecioProducto {
+  id: number;
+  productoId: number;
+  precioVenta: number;
+  precioCompraReferencia: number | null;
+  fechaInicio: string;
+  fechaFin: string | null;
+  motivo: string | null;
+  usuarioId: number | null;
+}
+
+export interface PrecioProductoRequest {
+  precioVenta: number;
+  precioCompraReferencia: number | null;
+  motivo: string | null;
+}
+
+export interface Agrupacion {
+  id: number;
+  descripcion: string;
+  abreviatura: string | null;
+  activo: boolean;
+}
+
+export interface Producto {
+  id: number;
+  sku: string;
+  descripcion: string;
+  nombreFactura: string | null;
+  marcaId: number | null;
+  categoriaId: number | null;
+  agrupacionId: number | null;
+  medidaInventarioId: number;
+  permiteFraccion: boolean;
+  controlaVencimiento: boolean;
+  gramosAzucar: number | null;
+  activo: boolean;
+  precioVenta: number | null;
+  codigosBarras: CodigoBarras[];
+  presentaciones: PresentacionProducto[];
+  impuestos: ProductoImpuesto[];
+}
+
+export interface ProductoRequest {
+  sku: string;
+  descripcion: string;
+  nombreFactura: string | null;
+  marcaId: number | null;
+  categoriaId: number | null;
+  agrupacionId: number | null;
+  medidaInventarioId: number;
+  permiteFraccion: boolean;
+  controlaVencimiento: boolean;
+  gramosAzucar: number | null;
+  activo: boolean;
+  precioVenta: number | null;
+  precioCompraReferencia: number | null;
+  motivoPrecio: string | null;
+  codigosBarras: CodigoBarrasRequest[];
+  presentaciones: PresentacionProductoRequest[];
+  impuestos: ProductoImpuestoRequest[];
+}
+
+export interface ProductoFilter {
+  page?: number;
+  size?: number;
+  q?: string;
+  activo?: boolean | null;
+  categoriaId?: number | null;
+  marcaId?: number | null;
+}

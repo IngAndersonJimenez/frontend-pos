@@ -1,0 +1,121 @@
+<main class="login-page">
+  <section class="login-card" aria-labelledby="login-title">
+    <div class="login-card__brand" aria-label="Supermarket POS">
+      <span class="login-card__brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+        </svg>
+      </span>
+      <span class="login-card__brand-name">Supermarket <strong>POS</strong></span>
+    </div>
+
+    <div class="login-card__heading">
+      <p class="login-card__eyebrow">PLATAFORMA DE GESTIÓN</p>
+      <h1 id="login-title">Bienvenido</h1>
+      <p>Ingresa con tu correo y contraseña para continuar.</p>
+    </div>
+
+    <form class="login-form" [formGroup]="loginForm" (ngSubmit)="submit()" novalidate>
+      <div class="login-form__field">
+        <label for="email">Correo electrónico</label>
+        <input
+          id="email"
+          type="email"
+          formControlName="email"
+          autocomplete="username"
+          inputmode="email"
+          placeholder="nombre@empresa.com"
+          [attr.aria-invalid]="loginForm.controls.email.invalid && loginForm.controls.email.touched"
+          [attr.aria-describedby]="loginForm.controls.email.invalid && loginForm.controls.email.touched ? 'email-error' : null"
+        />
+        @if (loginForm.controls.email.hasError('required') && loginForm.controls.email.touched) {
+          <span class="login-form__error" id="email-error">Ingresa tu correo electrónico.</span>
+        } @else if (loginForm.controls.email.hasError('email') && loginForm.controls.email.touched) {
+          <span class="login-form__error" id="email-error">Ingresa un correo electrónico válido.</span>
+        }
+      </div>
+
+      <div class="login-form__field">
+        <label for="password">Contraseña</label>
+        <div class="login-form__password-wrap">
+          <input
+            id="password"
+            [type]="passwordVisible() ? 'text' : 'password'"
+            formControlName="password"
+            autocomplete="current-password"
+            placeholder="Ingresa tu contraseña"
+            [attr.aria-invalid]="loginForm.controls.password.invalid && loginForm.controls.password.touched"
+            [attr.aria-describedby]="loginForm.controls.password.invalid && loginForm.controls.password.touched ? 'password-error' : null"
+          />
+          <button
+            class="login-form__visibility"
+            type="button"
+            [attr.aria-label]="passwordVisible() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+            [attr.aria-pressed]="passwordVisible()"
+            (click)="togglePasswordVisibility()"
+          >
+            @if (passwordVisible()) {
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8" />
+                <path d="M9.9 5.2A10.8 10.8 0 0112 5c5.2 0 8.7 4.5 9.5 6.5a9.4 9.4 0 01-3.1 4.1M6.2 6.2C3.9 7.6 2.8 10 2.5 11.5c.4 1.1 1.8 3.3 4.4 4.9A10 10 0 0012 18c.7 0 1.4-.1 2-.2" />
+              </svg>
+            } @else {
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+                <circle cx="12" cy="12" r="2.5" />
+              </svg>
+            }
+          </button>
+        </div>
+        @if (loginForm.controls.password.hasError('required') && loginForm.controls.password.touched) {
+          <span class="login-form__error" id="password-error">Ingresa tu contraseña.</span>
+        }
+      </div>
+
+      @if (errorMessage()) {
+        <p class="login-form__error-message" role="alert">{{ errorMessage() }}</p>
+      }
+
+      <button class="login-form__submit" type="submit" [disabled]="isLoading()">
+        {{ isLoading() ? 'Validando acceso…' : 'Iniciar sesión' }}
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          @if (isLoading()) {
+            <circle cx="12" cy="12" r="8" />
+          } @else {
+            <path d="M5 12h14M13 6l6 6-6 6" />
+          }
+        </svg>
+      </button>
+    </form>
+
+    <p class="login-card__footer">Supermarket POS <span>·</span> Interfaz en preparación</p>
+  </section>
+
+  <aside class="login-aside" aria-label="Gestión de operaciones">
+    <div class="login-aside__pattern" aria-hidden="true"></div>
+    <div class="login-aside__content">
+      <span class="login-aside__badge">
+        <span aria-hidden="true"></span>
+        PLATAFORMA DE OPERACIONES
+      </span>
+      <h2>Todo tu supermercado,<br />en un solo lugar.</h2>
+      <p>Una vista clara para acompañar la gestión diaria de tu negocio.</p>
+      <div class="login-aside__illustration" aria-hidden="true">
+        <div class="login-aside__window">
+          <div class="login-aside__window-top"><i></i><i></i><i></i></div>
+          <div class="login-aside__window-body">
+            <div class="login-aside__window-sidebar"><b></b><b></b><b></b><b></b></div>
+            <div class="login-aside__window-main">
+              <b class="login-aside__skeleton-title"></b>
+              <div class="login-aside__window-cards"><i></i><i></i><i></i></div>
+              <div class="login-aside__window-chart"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            </div>
+          </div>
+        </div>
+        <span class="login-aside__floating login-aside__floating--one">Productos</span>
+        <span class="login-aside__floating login-aside__floating--two">Inventario</span>
+      </div>
+    </div>
+    <p class="login-aside__caption">Herramientas para el trabajo de cada día.</p>
+  </aside>
+</main>

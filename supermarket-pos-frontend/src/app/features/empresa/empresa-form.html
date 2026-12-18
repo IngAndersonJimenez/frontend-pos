@@ -1,0 +1,32 @@
+<form class="empresa-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <div class="empresa-form__identity">
+    <span>Identificador de la empresa</span>
+    <strong>{{ idUser ?? 'No disponible' }}</strong>
+    <small>Este valor proviene de la sesión autenticada y no puede modificarse desde el formulario.</small>
+  </div>
+
+  <div class="empresa-form__grid">
+    <label>Tipo de documento <span>*</span>
+      <select formControlName="tipoDocumento">
+        <option value="">Selecciona un tipo de documento</option>
+        <option value="1">Cédula de ciudadanía</option>
+        <option value="2">NIT</option>
+      </select>
+      @if (form.controls.tipoDocumento.touched && (form.controls.tipoDocumento.hasError('required') || form.controls.tipoDocumento.hasError('pattern'))) { <small>El tipo de documento es obligatorio.</small> }
+    </label>
+    <label>Número de documento <span>*</span><input formControlName="numeroDocumento" maxlength="30" autocomplete="off" />
+      @if (form.controls.numeroDocumento.touched && (form.controls.numeroDocumento.hasError('required') || form.controls.numeroDocumento.hasError('pattern'))) { <small>El número de documento es obligatorio.</small> }
+      @if (form.controls.numeroDocumento.touched && form.controls.numeroDocumento.hasError('maxlength')) { <small>Máximo 30 caracteres.</small> }
+    </label>
+    <label>Razón social <span>*</span><input formControlName="razonSocial" maxlength="180" autocomplete="organization" />
+      @if (form.controls.razonSocial.touched && (form.controls.razonSocial.hasError('required') || form.controls.razonSocial.hasError('pattern'))) { <small>La razón social es obligatoria.</small> }
+      @if (form.controls.razonSocial.touched && form.controls.razonSocial.hasError('maxlength')) { <small>Máximo 180 caracteres.</small> }
+    </label>
+    <label>Nombre comercial<input formControlName="nombreComercial" maxlength="180" autocomplete="organization" /></label>
+    <label>Correo<input type="email" formControlName="correo" maxlength="150" autocomplete="email" /></label>
+    <label>Teléfono<input type="tel" formControlName="telefono" maxlength="40" autocomplete="tel" /></label>
+    <label class="empresa-form__wide">Dirección<input formControlName="direccion" maxlength="220" autocomplete="street-address" /></label>
+  </div>
+
+  <app-form-actions [processing]="processing" [disabled]="form.invalid || idUser === null" [saveLabel]="isUpdate ? 'Actualizar empresa' : 'Crear empresa'" (submitted)="submit()" />
+</form>

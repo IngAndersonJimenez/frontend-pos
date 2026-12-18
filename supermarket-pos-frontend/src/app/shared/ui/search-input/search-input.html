@@ -1,0 +1,8 @@
+<label class="search">
+  <span class="search__label">{{ label }}</span>
+  <span class="search__control">
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+    <input type="search" [ngModel]="value" (ngModelChange)="onInput($event)" [placeholder]="placeholder" />
+    @if (value) { <button type="button" aria-label="Limpiar búsqueda" (click)="clear()">×</button> }
+  </span>
+</label>

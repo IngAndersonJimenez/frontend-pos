@@ -1,0 +1,195 @@
+<form class="product-form" (ngSubmit)="submit()">
+  @if (validationError()) {
+    <p class="form-error" role="alert">{{ validationError() }}</p>
+  }
+
+  <fieldset class="section">
+    <legend>Datos generales</legend>
+    <div class="grid">
+      <label>
+        SKU <span>*</span>
+        <input name="sku" maxlength="60" [(ngModel)]="sku" required />
+      </label>
+      <label class="span-2">
+        Descripción <span>*</span>
+        <input name="descripcion" maxlength="180" [(ngModel)]="descripcion" required />
+      </label>
+      <label class="span-2">
+        Nombre en factura
+        <input name="nombreFactura" maxlength="180" [(ngModel)]="nombreFactura" placeholder="Opcional" />
+      </label>
+      <label>
+        Medida inventario <span>*</span>
+        <select name="medidaInventarioId" [(ngModel)]="medidaInventarioId" required>
+          <option [ngValue]="null">Selecciona medida</option>
+          @for (medida of medidas; track medida.id) {
+            <option [ngValue]="medida.id">{{ medida.descripcion }} ({{ medida.abreviatura }})</option>
+          }
+        </select>
+      </label>
+      <label>
+        Categoría
+        <select name="categoriaId" [(ngModel)]="categoriaId">
+          <option [ngValue]="null">Sin categoría</option>
+          @for (cat of categorias; track cat.id) {
+            <option [ngValue]="cat.id">{{ cat.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Marca
+        <select name="marcaId" [(ngModel)]="marcaId">
+          <option [ngValue]="null">Sin marca</option>
+          @for (marca of marcas; track marca.id) {
+            <option [ngValue]="marca.id">{{ marca.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Agrupación
+        <select name="agrupacionId" [(ngModel)]="agrupacionId">
+          <option [ngValue]="null">Sin agrupación</option>
+          @for (agr of agrupaciones; track agr.id) {
+            <option [ngValue]="agr.id">{{ agr.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Gramos de azúcar
+        <input name="gramosAzucar" type="number" min="0" step="0.001" [(ngModel)]="gramosAzucar" placeholder="Opcional" />
+      </label>
+    </div>
+
+    <div class="checks">
+      <label class="check"><input type="checkbox" name="permiteFraccion" [(ngModel)]="permiteFraccion" /> Permite cantidades fraccionarias</label>
+      <label class="check"><input type="checkbox" name="controlaVencimiento" [(ngModel)]="controlaVencimiento" /> Controla lotes y vencimiento (FEFO)</label>
+      <label class="check"><input type="checkbox" name="activo" [(ngModel)]="activo" /> Producto activo</label>
+    </div>
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>Precio vigente e historial</legend>
+    <div class="grid">
+      <label>
+        Precio de venta (COP)
+        <input name="precioVenta" type="number" min="0" step="0.01" [(ngModel)]="precioVenta" placeholder="0.00" />
+      </label>
+      <label>
+        Costo / compra referencia
+        <input name="precioCompraReferencia" type="number" min="0" step="0.01" [(ngModel)]="precioCompraReferencia" placeholder="Opcional" />
+      </label>
+      <label>
+        Motivo del cambio de precio
+        <input name="motivoPrecio" maxlength="180" [(ngModel)]="motivoPrecio" placeholder="Ej. Lista inicial o ajuste proveedor" />
+      </label>
+    </div>
+
+    @if (record) {
+      @if (priceHistoryLoading) {
+        <p class="hint">Cargando historial de precios…</p>
+      } @else if (priceHistory.length) {
+        <div class="history-wrap">
+          <table>
+            <thead>
+              <tr><th>Inicio</th><th>Fin</th><th>Venta</th><th>Compra ref.</th><th>Motivo</th></tr>
+            </thead>
+            <tbody>
+              @for (item of priceHistory; track item.id) {
+                <tr>
+                  <td>{{ item.fechaInicio | date: 'short' }}</td>
+                  <td>{{ item.fechaFin ? (item.fechaFin | date: 'short') : 'Vigente' }}</td>
+                  <td>{{ money(item.precioVenta) }}</td>
+                  <td>{{ money(item.precioCompraReferencia) }}</td>
+                  <td>{{ item.motivo || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="hint">Este producto aún no tiene historial de precios registrado.</p>
+      }
+    }
+  </fieldset>
+
+  <fieldset class="section">
+    <div class="section__head">
+      <legend>Códigos de barras</legend>
+      <button class="btn-add" type="button" (click)="addBarcode()">+ Agregar código</button>
+    </div>
+    @if (!barcodes().length) {
+      <p class="hint">Sin códigos de barras registrados.</p>
+    } @else {
+      @for (row of barcodes(); track row.uid) {
+        <div class="row-grid row-grid--barcode">
+          <input [name]="'bc-code-' + row.uid" maxlength="50" [(ngModel)]="row.codigoBarras" placeholder="Código de barras" aria-label="Código de barras" />
+          <select [name]="'bc-type-' + row.uid" [(ngModel)]="row.tipoCodigo" aria-label="Tipo código">
+            @for (type of barcodeTypes; track type) {
+              <option [value]="type">{{ type }}</option>
+            }
+          </select>
+          <input [name]="'bc-factor-' + row.uid" type="number" min="0.000001" step="0.001" [(ngModel)]="row.factorConversion" placeholder="Factor" aria-label="Factor conversión" />
+          <label class="check"><input type="checkbox" [name]="'bc-main-' + row.uid" [ngModel]="row.principal" (ngModelChange)="setPrimaryBarcode(row.uid, $event)" /> Principal</label>
+          <label class="check"><input type="checkbox" [name]="'bc-act-' + row.uid" [(ngModel)]="row.activo" /> Activo</label>
+          <button class="btn-del" type="button" aria-label="Quitar código" (click)="removeBarcode(row.uid)">×</button>
+        </div>
+      }
+    }
+  </fieldset>
+
+  <fieldset class="section">
+    <div class="section__head">
+      <legend>Presentaciones</legend>
+      <button class="btn-add" type="button" (click)="addPresentation()">+ Agregar presentación</button>
+    </div>
+    @if (!presentations().length) {
+      <p class="hint">Sin presentaciones adicionales (se usa la unidad base de inventario).</p>
+    } @else {
+      @for (row of presentations(); track row.uid) {
+        <div class="row-grid row-grid--pres">
+          <input [name]="'pr-name-' + row.uid" maxlength="80" [(ngModel)]="row.nombre" placeholder="Ej. Paca x 12" aria-label="Nombre presentación" />
+          <select [name]="'pr-med-' + row.uid" [(ngModel)]="row.medidaId" aria-label="Medida presentación">
+            @for (medida of medidas; track medida.id) {
+              <option [ngValue]="medida.id">{{ medida.descripcion }}</option>
+            }
+          </select>
+          <input [name]="'pr-fac-' + row.uid" type="number" min="0.000001" step="0.001" [(ngModel)]="row.factorABase" placeholder="Factor a base" aria-label="Factor a base" />
+          <label class="check"><input type="checkbox" [name]="'pr-c-' + row.uid" [(ngModel)]="row.permiteCompra" /> Compra</label>
+          <label class="check"><input type="checkbox" [name]="'pr-v-' + row.uid" [(ngModel)]="row.permiteVenta" /> Venta</label>
+          <label class="check"><input type="checkbox" [name]="'pr-a-' + row.uid" [(ngModel)]="row.activo" /> Activa</label>
+          <button class="btn-del" type="button" aria-label="Quitar presentación" (click)="removePresentation(row.uid)">×</button>
+        </div>
+      }
+    }
+  </fieldset>
+
+  <fieldset class="section">
+    <div class="section__head">
+      <legend>Impuestos asociados</legend>
+      <button class="btn-add" type="button" (click)="addTax()" [disabled]="!impuestos.length">+ Agregar impuesto</button>
+    </div>
+    @if (!taxes().length) {
+      <p class="hint">Producto exento o sin impuestos asociados.</p>
+    } @else {
+      @for (row of taxes(); track row.uid) {
+        <div class="row-grid row-grid--tax">
+          <select [name]="'tx-id-' + row.uid" [(ngModel)]="row.impuestoId" aria-label="Impuesto">
+            @for (imp of impuestos; track imp.id) {
+              <option [ngValue]="imp.id">{{ imp.codigo }} · {{ imp.descripcion }} ({{ imp.porcentaje }}%)</option>
+            }
+          </select>
+          <input [name]="'tx-val-' + row.uid" type="number" min="0" step="0.01" [(ngModel)]="row.valorEspecifico" placeholder="Valor específico (opcional)" aria-label="Valor específico" />
+          <label class="check"><input type="checkbox" [name]="'tx-inc-' + row.uid" [(ngModel)]="row.incluidoEnPrecio" /> Incluido en precio</label>
+          <label class="check"><input type="checkbox" [name]="'tx-act-' + row.uid" [(ngModel)]="row.activo" /> Activo</label>
+          <button class="btn-del" type="button" aria-label="Quitar impuesto" (click)="removeTax(row.uid)">×</button>
+        </div>
+      }
+    }
+  </fieldset>
+
+  <app-form-actions
+    [saveLabel]="record ? 'Actualizar producto' : 'Crear producto'"
+    [processing]="processing"
+    (cancelled)="cancelled.emit()"
+  />
+</form>

@@ -1,0 +1,288 @@
+<section class="prov-page" aria-labelledby="prov-title">
+  @if (!homologacionesTarget()) {
+    <header class="prov-header">
+      <div>
+        <p class="eyebrow">Catálogo de terceros</p>
+        <h1 id="prov-title">Proveedores</h1>
+        <p class="subtitle">Administra proveedores, plazos de pago y homologaciones aprendidas para facturas XML DIAN.</p>
+      </div>
+      <button class="btn btn--primary" type="button" (click)="openCreate()">+ Nuevo proveedor</button>
+    </header>
+
+    @if (notice()) {
+      <p class="alert alert--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">{{ error() }}</p>
+    }
+
+    <section class="card">
+      <form class="filters" (ngSubmit)="load(0)">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar por razón social, NIT o correo…"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+        <select name="status" [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load(0)">
+          <option value="ALL">Todos</option>
+          <option value="ACTIVE">Activos</option>
+          <option value="INACTIVE">Inactivos</option>
+        </select>
+        <button class="btn btn--secondary" type="submit" [disabled]="loading()">Buscar</button>
+      </form>
+
+      @if (loading()) {
+        <p class="empty">Consultando proveedores…</p>
+      } @else if (!items().length) {
+        <p class="empty">No hay proveedores registrados con el filtro actual.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Documento</th>
+                <th>Razón social</th>
+                <th>Contacto</th>
+                <th>Correo / Teléfono</th>
+                <th class="num">Plazo</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id) {
+                <tr>
+                  <td class="mono">{{ item.tipoDocumento || 'NIT' }} {{ item.numeroDocumento || '—' }}</td>
+                  <td>
+                    <strong>{{ item.razonSocial }}</strong>
+                    @if (item.nombreComercial) {
+                      <small class="muted"> · {{ item.nombreComercial }}</small>
+                    }
+                  </td>
+                  <td>{{ item.contacto || '—' }}</td>
+                  <td>{{ item.correo || '—' }}{{ item.telefono ? ' · ' + item.telefono : '' }}</td>
+                  <td class="num">{{ item.plazoPagoDias }} d</td>
+                  <td>
+                    <span class="pill" [class.pill--ok]="item.activo" [class.pill--danger]="!item.activo">
+                      {{ item.activo ? 'Activo' : 'Inactivo' }}
+                    </span>
+                  </td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="openEdit(item)">Editar</button>
+                    @if (item.activo) {
+                      <button class="link-btn" type="button" (click)="openHomologaciones(item)">Homologaciones XML</button>
+                    }
+                    <button class="link-btn" type="button" (click)="requestToggle(item)">
+                      {{ item.activo ? 'Inactivar' : 'Activar' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="load(page() - 1)">Anterior</button>
+            <span>Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }})</span>
+            <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  } @else {
+    @if (homologacionesTarget(); as prov) {
+      <header class="prov-header">
+        <div>
+          <p class="eyebrow">Aprendizaje persistente XML DIAN</p>
+          <h1 id="prov-title">Homologaciones · {{ prov.razonSocial }}</h1>
+          <p class="subtitle">Equivalencias aprendidas entre códigos/descripciones de factura XML del proveedor y los productos de tu catálogo.</p>
+        </div>
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeHomologaciones()">
+          ← Volver a proveedores
+        </button>
+      </header>
+
+      @if (notice()) {
+        <p class="alert alert--ok" role="status">{{ notice() }}</p>
+      }
+      @if (error()) {
+        <p class="alert alert--error" role="alert">{{ error() }}</p>
+      }
+
+      <section class="card">
+        <h2>Agregar o actualizar equivalencia</h2>
+        <form class="assoc-form" (ngSubmit)="submitHomologacion()">
+          <div class="assoc-field assoc-field--product">
+            <span>Producto de tu catálogo *</span>
+            <app-product-search-picker
+              [selected]="assocProduct"
+              [disabled]="saving()"
+              (selectedChange)="assocProduct = $event"
+            />
+          </div>
+          <label class="assoc-field">
+            Código externo XML
+            <input name="assocCodigoExterno" maxlength="80" placeholder="Ej. 160186" [(ngModel)]="assocCodigoExterno" />
+          </label>
+          <label class="assoc-field">
+            Descripción XML (opcional)
+            <input name="assocDescripcionXml" maxlength="255" placeholder="Ej. FUZE DURAZNO 400ML (6)" [(ngModel)]="assocDescripcionXml" />
+          </label>
+          <label class="assoc-field">
+            Costo ref. (COP)
+            <input type="number" name="assocCostoReferencia" min="0" step="0.01" [(ngModel)]="assocCostoReferencia" />
+          </label>
+          <div class="assoc-submit">
+            <button class="btn btn--primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Guardando…' : '+ Guardar' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <form class="filters" (ngSubmit)="loadHomologaciones()">
+          <input
+            type="search"
+            name="homologacionSearch"
+            placeholder="Filtrar por código externo, descripción XML o producto…"
+            [ngModel]="homologacionSearch()"
+            (ngModelChange)="homologacionSearch.set($event)"
+          />
+          <button class="btn btn--secondary" type="submit" [disabled]="loadingHomologaciones()">Filtrar</button>
+        </form>
+
+        @if (loadingHomologaciones()) {
+          <p class="empty">Consultando homologaciones aprendidas…</p>
+        } @else if (!homologaciones().length) {
+          <p class="empty">Este proveedor aún no tiene equivalencias XML guardadas. Se aprenderán automáticamente al importar su primera factura XML o puedes registrarlas arriba.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Código XML</th>
+                  <th>Descripción XML</th>
+                  <th>Producto en catálogo</th>
+                  <th class="num">Último costo</th>
+                  <th class="num">Usos</th>
+                  <th>Actualizado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (h of homologaciones(); track h.idAlias) {
+                  <tr>
+                    <td class="mono"><strong>{{ h.codigoExterno || '—' }}</strong></td>
+                    <td class="wrap-cell">{{ h.descripcionXml || '—' }}</td>
+                    <td class="wrap-cell">
+                      <strong>{{ h.descripcionProducto }}</strong>
+                      <small class="mono"> · {{ h.skuProducto }}</small>
+                    </td>
+                    <td class="num">{{ money(h.ultimoCosto) }}</td>
+                    <td class="num"><span class="pill pill--ok">{{ h.vecesUsado }}</span></td>
+                    <td class="mono">{{ h.actualizadoEn ? (h.actualizadoEn | date: 'dd/MM/yy HH:mm') : '—' }}</td>
+                    <td class="row-actions">
+                      <button class="link-btn link-btn--danger" type="button" (click)="deleteAliasTarget.set(h)">Eliminar</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+
+  @if (formOpen()) {
+    <div class="modal-backdrop" role="presentation" (click)="closeForm()">
+      <section class="modal" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Directorio de proveedores</p>
+            <h2>{{ editingId ? 'Editar proveedor' : 'Nuevo proveedor' }}</h2>
+          </div>
+          <button class="modal__close" type="button" (click)="closeForm()">×</button>
+        </header>
+        <form class="modal__body" (ngSubmit)="submitForm()">
+          <div class="form-row">
+            <label>
+              Tipo documento
+              <select name="tipoDocumento" [(ngModel)]="tipoDocumento">
+                <option value="NIT">NIT</option>
+                <option value="CC">Cédula (CC)</option>
+                <option value="CE">Extranjería (CE)</option>
+              </select>
+            </label>
+            <label>
+              Número documento
+              <input name="numeroDocumento" maxlength="30" placeholder="Ej. 900123456-1" [(ngModel)]="numeroDocumento" />
+            </label>
+          </div>
+          <label>
+            Razón social *
+            <input name="razonSocial" maxlength="180" required [(ngModel)]="razonSocial" />
+          </label>
+          <div class="form-row">
+            <label>
+              Nombre comercial
+              <input name="nombreComercial" maxlength="180" [(ngModel)]="nombreComercial" />
+            </label>
+            <label>
+              Plazo de pago (días)
+              <input type="number" name="plazoPagoDias" min="0" [(ngModel)]="plazoPagoDias" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
+              Contacto
+              <input name="contacto" maxlength="120" [(ngModel)]="contacto" />
+            </label>
+            <label>
+              Teléfono
+              <input name="telefono" maxlength="40" [(ngModel)]="telefono" />
+            </label>
+          </div>
+          <div class="form-row">
+            <label>
+              Correo electrónico
+              <input type="email" name="correo" maxlength="150" [(ngModel)]="correo" />
+            </label>
+            <label>
+              Dirección
+              <input name="direccion" maxlength="220" [(ngModel)]="direccion" />
+            </label>
+          </div>
+          <footer class="modal__actions">
+            <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeForm()">Cancelar</button>
+            <button class="btn btn--primary" type="submit" [disabled]="saving()">{{ saving() ? 'Guardando…' : 'Guardar' }}</button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+
+  <app-confirm-dialog
+    [open]="toggleTarget() !== null"
+    [title]="toggleTarget()?.activo ? 'Inactivar proveedor' : 'Activar proveedor'"
+    [message]="'¿Confirmas cambiar el estado de ' + (toggleTarget()?.razonSocial || '') + '?'"
+    [confirmLabel]="toggleTarget()?.activo ? 'Inactivar' : 'Activar'"
+    [processing]="saving()"
+    (confirmed)="confirmToggle()"
+    (cancelled)="toggleTarget.set(null)"
+  />
+
+  <app-confirm-dialog
+    [open]="deleteAliasTarget() !== null"
+    title="Eliminar homologación XML"
+    [message]="'¿Deseas eliminar la equivalencia aprendida para ' + (deleteAliasTarget()?.codigoExterno || deleteAliasTarget()?.descripcionXml || '') + '?'"
+    confirmLabel="Eliminar"
+    [processing]="saving()"
+    (confirmed)="confirmDeleteAlias()"
+    (cancelled)="deleteAliasTarget.set(null)"
+  />
+</section>

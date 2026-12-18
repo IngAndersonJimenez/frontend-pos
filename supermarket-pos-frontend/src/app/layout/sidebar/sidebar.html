@@ -1,0 +1,56 @@
+<aside
+  class="sidebar"
+  [class.sidebar--collapsed]="collapsed"
+  [class.sidebar--mobile-open]="mobileOpen"
+  aria-label="Navegación principal"
+>
+  <a class="sidebar__brand" routerLink="/dashboard" (click)="navigate.emit()" aria-label="Supermarket POS, inicio">
+    <span class="sidebar__brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z" />
+      </svg>
+    </span>
+    <span class="sidebar__brand-copy">
+      <strong>Supermarket</strong>
+      <span>POS</span>
+    </span>
+  </a>
+
+  <div class="sidebar__rule"></div>
+
+  <nav class="sidebar__nav" aria-label="Secciones del sistema">
+    @for (section of sections(); track section.label) {
+      <section class="sidebar__section" [attr.aria-label]="section.label">
+        <h2 class="sidebar__section-title">{{ section.label }}</h2>
+        <ul>
+          @for (item of section.items; track item.path) {
+            <li>
+              <a
+                class="sidebar__link"
+                [routerLink]="item.path"
+                routerLinkActive="sidebar__link--active"
+                [routerLinkActiveOptions]="{ exact: true }"
+                ariaCurrentWhenActive="page"
+                [attr.title]="collapsed ? item.label : null"
+                (click)="navigate.emit()"
+              >
+                <svg class="sidebar__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path [attr.d]="item.iconPath" />
+                </svg>
+                <span class="sidebar__link-label">{{ item.label }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </nav>
+
+  <div class="sidebar__footer">
+    <span class="sidebar__footer-mark" aria-hidden="true">S</span>
+    <span class="sidebar__footer-copy">
+      <strong>Espacio de trabajo</strong>
+      <span>Interfaz en preparación</span>
+    </span>
+  </div>
+</aside>

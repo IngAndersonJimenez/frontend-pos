@@ -1,0 +1,24 @@
+.catalog-form .checkbox-field {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle, #f8fafc);
+}
+
+.catalog-form .checkbox-field input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.catalog-form .checkbox-field span {
+  color: var(--color-text-primary);
+  font-weight: 500;
+}

@@ -1,0 +1,4 @@
+<div class="form-actions">
+  <button class="button button--secondary" type="button" [disabled]="processing" (click)="cancelled.emit()">{{ cancelLabel }}</button>
+  <button class="button button--primary" type="button" [disabled]="disabled || processing" (click)="submitted.emit()">{{ processing ? 'Guardando…' : saveLabel }}</button>
+</div>

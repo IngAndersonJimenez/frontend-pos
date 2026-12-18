@@ -1,0 +1,325 @@
+<section class="cxp-page" aria-labelledby="cxp-title">
+  @if (selectedAccount(); as account) {
+    <header class="cxp-header">
+      <div>
+        <button class="btn-back" type="button" [disabled]="saving()" (click)="closeAccount()">
+          ← Volver a cuentas por pagar
+        </button>
+        <p class="eyebrow">Gestión de abonos · Cuenta #{{ account.id }}</p>
+        <h1 id="cxp-title">Factura {{ account.numeroFactura }} · {{ account.proveedor }}</h1>
+        <p class="subtitle">
+          Emitida el {{ account.fechaEmision | date: 'dd/MM/yyyy' }} ·
+          Vence el {{ account.fechaVencimiento | date: 'dd/MM/yyyy' }}
+        </p>
+      </div>
+      <span
+        class="pill pill--lg"
+        [class.pill--ok]="account.estado === 'PAGADA'"
+        [class.pill--warn]="account.estado === 'PENDIENTE'"
+        [class.pill--danger]="account.estado === 'VENCIDA' || account.estado === 'ANULADA'"
+      >
+        {{ account.estado }}
+      </span>
+    </header>
+
+    @if (notice()) {
+      <p class="alert alert--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="kpi-grid kpi-grid--3">
+      <article class="kpi">
+        <span>Valor factura</span>
+        <strong>{{ account.valorOriginal | currency: 'COP':'symbol-narrow':'1.0-2' }}</strong>
+      </article>
+      <article class="kpi">
+        <span>Total abonado</span>
+        <strong class="kpi__ok">{{ selectedPaidAmount() | currency: 'COP':'symbol-narrow':'1.0-2' }}</strong>
+      </article>
+      <article class="kpi" [class.kpi--danger]="account.estado === 'VENCIDA'">
+        <span>Saldo pendiente</span>
+        <strong>{{ account.saldoPendiente | currency: 'COP':'symbol-narrow':'1.0-2' }}</strong>
+      </article>
+    </div>
+
+    @if (canRegisterPayment()) {
+      <section class="card">
+        <div class="card__head">
+          <div>
+            <h2>Registrar abono o pago</h2>
+            <p class="muted">El pago se descuenta atómicamente del saldo pendiente de esta factura.</p>
+          </div>
+          <button class="btn btn--secondary" type="button" (click)="fillFullBalance()">
+            Pagar saldo total ({{ account.saldoPendiente | currency: 'COP':'symbol-narrow':'1.0-0' }})
+          </button>
+        </div>
+
+        <form class="pay-form" (ngSubmit)="submitPayment()">
+          <label>
+            Medio de pago *
+            <select name="paymentMethodId" [(ngModel)]="paymentMethodId" required>
+              <option [ngValue]="null">Selecciona medio de pago</option>
+              @for (m of paymentMethods(); track m.id) {
+                <option [ngValue]="m.id">
+                  {{ m.descripcion }} ({{ m.codigo }}){{ m.requiereReferencia ? ' · Req. ref.' : '' }}
+                </option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Valor a abonar (COP) *
+            <input
+              type="number"
+              name="paymentAmount"
+              min="0.01"
+              [max]="account.saldoPendiente"
+              step="0.01"
+              required
+              [(ngModel)]="paymentAmount"
+            />
+          </label>
+
+          <label>
+            Referencia / Comprobante {{ methodRequiresReference() ? '*' : '(opcional)' }}
+            <input
+              name="paymentReference"
+              maxlength="120"
+              [required]="methodRequiresReference()"
+              placeholder="Ej. N° transferencia, comprobante o cheque"
+              [(ngModel)]="paymentReference"
+            />
+          </label>
+
+          <div class="pay-form__submit">
+            <button class="btn btn--primary" type="submit" [disabled]="saving()">
+              {{ saving() ? 'Registrando…' : 'Confirmar abono' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    } @else {
+      <section class="card card--info">
+        <p class="muted">
+          @if (account.estado === 'PAGADA') {
+            Esta cuenta por pagar ya fue saldada en su totalidad. Si necesitas corregir un pago, puedes reversarlo en el historial inferior.
+          } @else {
+            Esta cuenta por pagar se encuentra anulada y no admite nuevos abonos.
+          }
+        </p>
+      </section>
+    }
+
+    <section class="card">
+      <div class="card__head">
+        <h2>Historial de pagos y abonos ({{ payments().length }})</h2>
+      </div>
+
+      @if (detailLoading()) {
+        <p class="empty">Consultando abonos…</p>
+      } @else if (!payments().length) {
+        <p class="empty">Aún no se han registrado abonos sobre esta cuenta.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Fecha</th>
+                <th>Medio de pago</th>
+                <th>Referencia</th>
+                <th class="num">Valor pagado</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of payments(); track p.id) {
+                <tr>
+                  <td class="mono">#{{ p.id }}</td>
+                  <td>{{ p.fechaPago | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td><span class="mono">{{ p.codigoMedioPago }}</span></td>
+                  <td>{{ p.referencia || '—' }}</td>
+                  <td class="num"><strong>{{ p.valorPagado | currency: 'COP':'symbol-narrow':'1.0-2' }}</strong></td>
+                  <td>
+                    <span class="pill" [class.pill--ok]="p.estado === 'CONFIRMADO'" [class.pill--danger]="p.estado === 'REVERSADO'">
+                      {{ p.estado }}
+                    </span>
+                  </td>
+                  <td>
+                    @if (p.estado === 'CONFIRMADO' && account.estado !== 'ANULADA') {
+                      <button class="link-btn link-btn--danger" type="button" (click)="requestReverse(p)">
+                        Reversar
+                      </button>
+                    } @else {
+                      <span class="muted">—</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (paymentsTotalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="paymentsPage() <= 0" (click)="loadPaymentsPage(paymentsPage() - 1)">Anterior</button>
+            <span>Página {{ paymentsPage() + 1 }} de {{ paymentsTotalPages() }}</span>
+            <button class="btn btn--secondary" type="button" [disabled]="paymentsPage() + 1 >= paymentsTotalPages()" (click)="loadPaymentsPage(paymentsPage() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  } @else {
+    <header class="cxp-header">
+      <div>
+        <p class="eyebrow">Control financiero · Abastecimiento</p>
+        <h1 id="cxp-title">Cuentas por pagar</h1>
+        <p class="subtitle">Consulta facturas de proveedores pendientes o vencidas, registra abonos parciales/totales y reversa pagos erróneos.</p>
+      </div>
+      <a class="btn btn--secondary" routerLink="/compras">Ir a Compras</a>
+    </header>
+
+    @if (notice()) {
+      <p class="alert alert--ok" role="status">{{ notice() }}</p>
+    }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">{{ error() }}</p>
+    }
+
+    <div class="kpi-grid">
+      <article class="kpi">
+        <span>Cartera pendiente total</span>
+        <strong>{{ summary().totalPendiente | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+        <small>{{ summary().cuentasAbiertas }} cuenta(s) abierta(s)</small>
+      </article>
+      <article class="kpi" [class.kpi--danger]="summary().totalVencido > 0">
+        <span>Saldo vencido</span>
+        <strong>{{ summary().totalVencido | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+        <small>{{ summary().cuentasVencidas }} cuenta(s) vencida(s)</small>
+      </article>
+      <article class="kpi" [class.kpi--warn]="summary().proximasAVencer7Dias > 0">
+        <span>Próximas a vencer (7 días)</span>
+        <strong>{{ summary().proximasAVencer7Dias }}</strong>
+        <small>Facturas con vencimiento esta semana</small>
+      </article>
+    </div>
+
+    <section class="card">
+      <div class="status-tabs" role="tablist" aria-label="Filtrar por estado">
+        @for (tab of statusTabs; track tab.value) {
+          <button
+            type="button"
+            class="tab-pill"
+            [class.tab-pill--active]="statusFilter() === tab.value"
+            (click)="selectStatus(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+
+      <form class="filters" (ngSubmit)="load(0)">
+        <input
+          type="search"
+          name="q"
+          placeholder="Buscar por # factura, proveedor o NIT…"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+        <select
+          name="providerId"
+          [ngModel]="providerId()"
+          (ngModelChange)="providerId.set($event ? +$event : null); load(0)"
+        >
+          <option [ngValue]="null">Todos los proveedores</option>
+          @for (p of providers(); track p.id) {
+            <option [ngValue]="p.id">{{ p.razonSocial }}</option>
+          }
+        </select>
+        <button class="btn btn--secondary" type="submit" [disabled]="loading()">Buscar</button>
+      </form>
+
+      @if (loading()) {
+        <p class="empty">Consultando cuentas por pagar…</p>
+      } @else if (!items().length) {
+        <p class="empty">No se encontraron cuentas por pagar con el filtro actual.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Factura</th>
+                <th>Proveedor</th>
+                <th>Emisión</th>
+                <th>Vencimiento</th>
+                <th class="num">Valor original</th>
+                <th class="num">Saldo pendiente</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (item of items(); track item.id) {
+                <tr [class.row--overdue]="item.estado === 'VENCIDA'">
+                  <td class="mono"><strong>{{ item.numeroFactura }}</strong></td>
+                  <td>{{ item.proveedor }}</td>
+                  <td>{{ item.fechaEmision | date: 'dd/MM/yyyy' }}</td>
+                  <td>
+                    <div>{{ item.fechaVencimiento | date: 'dd/MM/yyyy' }}</div>
+                    @if (dueBadge(item); as badge) {
+                      <small class="due-tag" [class]="'due-tag due-tag--' + badge.kind">{{ badge.label }}</small>
+                    }
+                  </td>
+                  <td class="num">{{ item.valorOriginal | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                  <td class="num"><strong>{{ item.saldoPendiente | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong></td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--ok]="item.estado === 'PAGADA'"
+                      [class.pill--warn]="item.estado === 'PENDIENTE'"
+                      [class.pill--danger]="item.estado === 'VENCIDA' || item.estado === 'ANULADA'"
+                    >
+                      {{ item.estado }}
+                    </span>
+                  </td>
+                  <td>
+                    <button class="link-btn" type="button" (click)="openAccount(item)">
+                      {{ item.saldoPendiente > 0 && item.estado !== 'ANULADA' ? 'Abonar / Pagos' : 'Ver pagos' }}
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="load(page() - 1)">Anterior</button>
+            <span>Página {{ page() + 1 }} de {{ totalPages() }} ({{ totalElements() }} cuentas)</span>
+            <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  }
+
+  <app-confirm-dialog
+    [open]="reverseTarget() !== null"
+    title="Reversar abono a proveedor"
+    [message]="
+      '¿Confirmas reversar el abono #' +
+      (reverseTarget()?.id ?? '') +
+      ' por $' +
+      ((reverseTarget()?.valorPagado ?? 0).toLocaleString('es-CO')) +
+      '? El monto volverá al saldo pendiente de la factura.'
+    "
+    confirmLabel="Sí, reversar"
+    [processing]="saving()"
+    (confirmed)="confirmReverse()"
+    (cancelled)="reverseTarget.set(null)"
+  />
+</section>

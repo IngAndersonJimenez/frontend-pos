@@ -1,0 +1,52 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="cliente-doc-type">Tipo de documento
+    <select id="cliente-doc-type" formControlName="tipoDocumento">
+      @for (docType of documentTypes; track docType.value) {
+        <option [value]="docType.value">{{ docType.label }}</option>
+      }
+    </select>
+  </label>
+
+  <label for="cliente-doc-number">Número de documento
+    <input id="cliente-doc-number" formControlName="numeroDocumento" maxlength="30" autocomplete="off" placeholder="Ej. 1016036307 o 900123456-1" />
+    @if (form.controls.numeroDocumento.touched && form.controls.numeroDocumento.hasError('maxlength')) {
+      <small>Máximo 30 caracteres.</small>
+    }
+  </label>
+
+  <label for="cliente-nombre">Nombre o razón social <span>*</span>
+    <input id="cliente-nombre" formControlName="nombre" maxlength="180" autocomplete="off" placeholder="Nombre completo o razón social" />
+    @if (form.controls.nombre.touched && (form.controls.nombre.hasError('required') || form.controls.nombre.hasError('pattern'))) {
+      <small>El nombre o razón social es obligatorio.</small>
+    }
+    @if (form.controls.nombre.touched && form.controls.nombre.hasError('maxlength')) {
+      <small>Máximo 180 caracteres.</small>
+    }
+  </label>
+
+  <label for="cliente-correo">Correo electrónico (requerido para Facturación Electrónica)
+    <input id="cliente-correo" type="email" formControlName="correo" maxlength="150" autocomplete="off" placeholder="cliente@correo.com" />
+    @if (form.controls.correo.touched && form.controls.correo.hasError('email')) {
+      <small>Ingresa un correo electrónico válido.</small>
+    }
+    @if (form.controls.correo.touched && form.controls.correo.hasError('maxlength')) {
+      <small>Máximo 150 caracteres.</small>
+    }
+  </label>
+
+  <label for="cliente-telefono">Teléfono
+    <input id="cliente-telefono" formControlName="telefono" maxlength="40" autocomplete="off" placeholder="Ej. 3001234567" />
+    @if (form.controls.telefono.touched && form.controls.telefono.hasError('maxlength')) {
+      <small>Máximo 40 caracteres.</small>
+    }
+  </label>
+
+  <label for="cliente-direccion">Dirección
+    <input id="cliente-direccion" formControlName="direccion" maxlength="220" autocomplete="off" placeholder="Dirección de contacto o entrega" />
+    @if (form.controls.direccion.touched && form.controls.direccion.hasError('maxlength')) {
+      <small>Máximo 220 caracteres.</small>
+    }
+  </label>
+
+  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

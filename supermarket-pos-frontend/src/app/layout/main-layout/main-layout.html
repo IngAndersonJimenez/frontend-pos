@@ -1,0 +1,27 @@
+<div
+  class="app-shell"
+  [class.app-shell--sidebar-collapsed]="sidebarCollapsed"
+  [class.app-shell--mobile-open]="mobileSidebarOpen"
+>
+  <app-sidebar
+    [collapsed]="sidebarCollapsed"
+    [mobileOpen]="mobileSidebarOpen"
+    (navigate)="closeMobileNavigation()"
+  />
+
+  @if (mobileSidebarOpen) {
+    <button
+      class="app-shell__backdrop"
+      type="button"
+      aria-label="Cerrar navegación"
+      (click)="closeMobileNavigation()"
+    ></button>
+  }
+
+  <div class="app-shell__workspace">
+    <app-header (navigationToggle)="toggleNavigation()" />
+    <main class="app-shell__content" id="main-content" tabindex="-1">
+      <router-outlet />
+    </main>
+  </div>
+</div>

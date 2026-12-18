@@ -1,0 +1,444 @@
+<section class="inv-page" aria-labelledby="inv-title">
+  <header class="inv-header">
+    <div>
+      <p class="eyebrow">Abastecimiento y existencias</p>
+      <h1 id="inv-title">Inventario</h1>
+      <p class="subtitle">Consulta saldos por bodega, registra ajustes de entrada/salida, revisa el Kardex y controla lotes por vencer.</p>
+    </div>
+    <div class="inv-header__actions">
+      <button
+        class="btn btn--secondary"
+        type="button"
+        [disabled]="!selectedWarehouseId() || stockLoading()"
+        (click)="refreshAllForWarehouse()"
+      >
+        Actualizar
+      </button>
+      <button
+        class="btn btn--primary"
+        type="button"
+        [disabled]="!selectedWarehouseId()"
+        (click)="openAdjustModal()"
+      >
+        + Nuevo ajuste
+      </button>
+    </div>
+  </header>
+
+  <section class="context-bar" aria-label="Selección de sucursal y bodega">
+    <label>
+      Sucursal
+      <select
+        name="branchId"
+        [ngModel]="selectedBranchId()"
+        (ngModelChange)="onBranchChange($event)"
+        [disabled]="loadingContext()"
+      >
+        <option [ngValue]="null">{{ loadingContext() ? 'Cargando sucursales…' : 'Selecciona sucursal' }}</option>
+        @for (branch of branches(); track branch.id) {
+          <option [ngValue]="branch.id">{{ branch.codigo }} · {{ branch.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      Bodega
+      <select
+        name="warehouseId"
+        [ngModel]="selectedWarehouseId()"
+        (ngModelChange)="onWarehouseChange($event)"
+        [disabled]="!selectedBranchId() || !warehouses().length"
+      >
+        <option [ngValue]="null">{{ warehouses().length ? 'Selecciona bodega' : 'Sin bodegas activas' }}</option>
+        @for (wh of warehouses(); track wh.id) {
+          <option [ngValue]="wh.id">{{ wh.codigo }} · {{ wh.nombre }}</option>
+        }
+      </select>
+    </label>
+  </section>
+
+  @if (notice()) {
+    <p class="alert alert--ok" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">{{ error() }}</p>
+  }
+
+  @if (selectedWarehouseId()) {
+    <section class="kpi-grid" aria-label="Resumen de la bodega">
+      <article class="kpi-card">
+        <span>Referencias con saldo</span>
+        <strong>{{ stockTotalElements() }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span>Unidades en página</span>
+        <strong>{{ qty(visibleUnits()) }}</strong>
+      </article>
+      <article class="kpi-card">
+        <span>Valorización (página)</span>
+        <strong>{{ money(visibleValuation()) }}</strong>
+      </article>
+      <article class="kpi-card" [class.kpi-card--warn]="expiringLotsCount() > 0">
+        <span>Lotes vencidos / ≤ 30 días</span>
+        <strong>{{ expiringLotsCount() }}</strong>
+      </article>
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Vistas de inventario">
+      <button type="button" role="tab" [class.active]="activeTab() === 'existencias'" (click)="setTab('existencias')">
+        Existencias
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'kardex'" (click)="setTab('kardex')">
+        Kardex de movimientos
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'lotes'" (click)="setTab('lotes')">
+        Lotes y vencimientos
+        @if (expiringLotsCount() > 0) {
+          <span class="tab-badge">{{ expiringLotsCount() }}</span>
+        }
+      </button>
+      <button type="button" role="tab" [class.active]="activeTab() === 'transferencias'" (click)="setTab('transferencias')">
+        Transferencias entre bodegas
+      </button>
+    </nav>
+
+    @if (activeTab() === 'existencias') {
+      <section class="card">
+        <form class="filters" (ngSubmit)="applyStockFilters()">
+          <input
+            type="search"
+            name="stockQuery"
+            placeholder="Buscar por SKU o nombre de producto…"
+            [ngModel]="stockQuery()"
+            (ngModelChange)="stockQuery.set($event)"
+          />
+          <select
+            name="stockFilter"
+            [ngModel]="stockFilter()"
+            (ngModelChange)="stockFilter.set($event); applyStockFilters()"
+          >
+            <option value="ALL">Todos los saldos</option>
+            <option value="WITH_STOCK">Con stock (&gt; 0)</option>
+            <option value="NO_STOCK">Sin stock (= 0)</option>
+          </select>
+          <button class="btn btn--secondary" type="submit" [disabled]="stockLoading()">Buscar</button>
+        </form>
+
+        @if (stockLoading()) {
+          <p class="empty">Consultando existencias…</p>
+        } @else if (!stockItems().length) {
+          <p class="empty">
+            No hay saldos registrados en esta bodega con los filtros actuales. Usa <strong>+ Nuevo ajuste</strong> para cargar inventario inicial.
+          </p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>SKU</th>
+                  <th>Producto</th>
+                  <th class="num">Disponible</th>
+                  <th class="num">Costo promedio</th>
+                  <th class="num">Valorización</th>
+                  <th>Actualizado</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of stockItems(); track item.productoId) {
+                  <tr>
+                    <td class="mono">{{ item.sku || '#' + item.productoId }}</td>
+                    <td>
+                      <strong>{{ item.descripcion || 'Producto #' + item.productoId }}</strong>
+                      @if (item.controlaVencimiento) {
+                        <span class="pill pill--info">Lote/Venc.</span>
+                      }
+                    </td>
+                    <td class="num">
+                      <span class="pill" [class.pill--ok]="+item.disponible > 0" [class.pill--danger]="+item.disponible <= 0">
+                        {{ qty(item.disponible) }}
+                      </span>
+                    </td>
+                    <td class="num">{{ money(item.costoPromedio) }}</td>
+                    <td class="num">{{ money(+item.disponible * +item.costoPromedio) }}</td>
+                    <td>{{ item.actualizadoEn ? (item.actualizadoEn | date: 'short') : '—' }}</td>
+                    <td class="row-actions">
+                      <button class="link-btn" type="button" (click)="openAdjustModal(item)">Ajustar</button>
+                      <button class="link-btn" type="button" (click)="openKardexFor(item)">Kardex</button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (stockTotalPages() > 1) {
+            <footer class="pager">
+              <button class="btn btn--secondary" type="button" [disabled]="stockPage() <= 0" (click)="loadStock(stockPage() - 1)">Anterior</button>
+              <span>Página {{ stockPage() + 1 }} de {{ stockTotalPages() }}</span>
+              <button class="btn btn--secondary" type="button" [disabled]="stockPage() + 1 >= stockTotalPages()" (click)="loadStock(stockPage() + 1)">Siguiente</button>
+            </footer>
+          }
+        }
+      </section>
+    }
+
+    @if (activeTab() === 'kardex') {
+      <section class="card">
+        <div class="filters">
+          <select
+            name="kardexProductId"
+            [ngModel]="kardexProductId()"
+            (ngModelChange)="onKardexProductChange($event)"
+          >
+            <option [ngValue]="null">Selecciona un producto para consultar su Kardex…</option>
+            @for (prod of products(); track prod.id) {
+              <option [ngValue]="prod.id">{{ prod.sku }} · {{ prod.descripcion }}</option>
+            }
+          </select>
+        </div>
+
+        @if (!kardexProductId()) {
+          <p class="empty">Selecciona un producto arriba o haz clic en <strong>Kardex</strong> desde la tabla de existencias.</p>
+        } @else if (movementsLoading()) {
+          <p class="empty">Consultando movimientos…</p>
+        } @else if (!movements().length) {
+          <p class="empty">Este producto aún no registra movimientos en la bodega seleccionada.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Tipo</th>
+                  <th>Lote</th>
+                  <th class="num">Cantidad</th>
+                  <th class="num">Anterior</th>
+                  <th class="num">Posterior</th>
+                  <th>Documento</th>
+                  <th>Observación</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (mov of movements(); track mov.id) {
+                  <tr>
+                    <td>{{ mov.fecha | date: 'short' }}</td>
+                    <td><span class="pill pill--info">{{ mov.tipo }}</span></td>
+                    <td class="mono">{{ mov.numeroLote || '—' }}</td>
+                    <td class="num">
+                      <strong [class.qty-in]="+mov.cantidadFirmada > 0" [class.qty-out]="+mov.cantidadFirmada < 0">
+                        {{ +mov.cantidadFirmada > 0 ? '+' : '' }}{{ qty(mov.cantidadFirmada) }}
+                      </strong>
+                    </td>
+                    <td class="num">{{ qty(mov.stockAnterior) }}</td>
+                    <td class="num">{{ qty(mov.stockPosterior) }}</td>
+                    <td>{{ mov.documentoTipo || '—' }}{{ mov.documentoId ? ' #' + mov.documentoId : '' }}</td>
+                    <td>{{ mov.observacion || '—' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (movementsTotalPages() > 1) {
+            <footer class="pager">
+              <button class="btn btn--secondary" type="button" [disabled]="movementsPage() <= 0" (click)="loadMovements(movementsPage() - 1)">Anterior</button>
+              <span>Página {{ movementsPage() + 1 }} de {{ movementsTotalPages() }}</span>
+              <button class="btn btn--secondary" type="button" [disabled]="movementsPage() + 1 >= movementsTotalPages()" (click)="loadMovements(movementsPage() + 1)">Siguiente</button>
+            </footer>
+          }
+        }
+      </section>
+    }
+
+    @if (activeTab() === 'lotes') {
+      <section class="card">
+        <div class="filters">
+          <select
+            name="lotsDaysFilter"
+            [ngModel]="lotsDaysFilter()"
+            (ngModelChange)="onLotsFilterChange($event)"
+          >
+            <option [ngValue]="null">Todos los vencimientos</option>
+            <option [ngValue]="0">Solo vencidos (≤ hoy)</option>
+            <option [ngValue]="15">Vencidos y próximos 15 días</option>
+            <option [ngValue]="30">Vencidos y próximos 30 días</option>
+            <option [ngValue]="60">Vencidos y próximos 60 días</option>
+          </select>
+          <label class="checkbox-inline">
+            <input
+              type="checkbox"
+              [ngModel]="lotsOnlyAvailable()"
+              (ngModelChange)="onLotsOnlyAvailableChange($event)"
+            />
+            Solo con saldo disponible
+          </label>
+        </div>
+
+        @if (lotsLoading()) {
+          <p class="empty">Consultando lotes…</p>
+        } @else if (!lots().length) {
+          <p class="empty">No se encontraron lotes en esta bodega con el filtro seleccionado.</p>
+        } @else {
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lote</th>
+                  <th>Producto</th>
+                  <th>Fabricación</th>
+                  <th>Vencimiento</th>
+                  <th>Estado</th>
+                  <th class="num">Inicial</th>
+                  <th class="num">Disponible</th>
+                  <th class="num">Costo unit.</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (lot of lots(); track lot.id) {
+                  <tr>
+                    <td class="mono"><strong>{{ lot.numeroLote || '#' + lot.id }}</strong></td>
+                    <td>{{ lot.descripcion || 'Producto #' + lot.productoId }} <small class="mono">{{ lot.sku }}</small></td>
+                    <td>{{ lot.fechaFabricacion || '—' }}</td>
+                    <td>{{ lot.fechaVencimiento || 'Sin fecha' }}</td>
+                    <td>
+                      @if (lot.vencido) {
+                        <span class="pill pill--danger">Vencido</span>
+                      } @else if (lot.proximoAVencer) {
+                        <span class="pill pill--warn">Por vencer</span>
+                      } @else {
+                        <span class="pill pill--ok">Vigente</span>
+                      }
+                    </td>
+                    <td class="num">{{ qty(lot.cantidadInicial) }}</td>
+                    <td class="num"><strong>{{ qty(lot.cantidadDisponible) }}</strong></td>
+                    <td class="num">{{ money(lot.costoUnitario) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (lotsTotalPages() > 1) {
+            <footer class="pager">
+              <button class="btn btn--secondary" type="button" [disabled]="lotsPage() <= 0" (click)="loadLots(lotsPage() - 1)">Anterior</button>
+              <span>Página {{ lotsPage() + 1 }} de {{ lotsTotalPages() }}</span>
+              <button class="btn btn--secondary" type="button" [disabled]="lotsPage() + 1 >= lotsTotalPages()" (click)="loadLots(lotsPage() + 1)">Siguiente</button>
+            </footer>
+          }
+        }
+      </section>
+    } @else if (activeTab() === 'transferencias') {
+      <app-transferencias-panel
+        [defaultOriginWarehouseId]="selectedWarehouseId()"
+        (stockChanged)="refreshAllForWarehouse()"
+      />
+    }
+  }
+
+  @if (adjustModalOpen()) {
+    <div class="modal-backdrop" role="presentation" (click)="closeAdjustModal()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="adjust-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Ajuste de inventario</p>
+            <h2 id="adjust-title">Registrar entrada o salida</h2>
+          </div>
+          <button class="modal__close" type="button" aria-label="Cerrar" [disabled]="adjustSaving()" (click)="closeAdjustModal()">×</button>
+        </header>
+
+        <form class="modal__body" (ngSubmit)="submitAdjustment()">
+          <div class="switch-row" role="group" aria-label="Tipo de ajuste">
+            <button type="button" [class.active]="adjustEntry" (click)="adjustEntry = true">Entrada (+)</button>
+            <button type="button" [class.active]="!adjustEntry" (click)="adjustEntry = false">Salida (−)</button>
+          </div>
+
+          <label>
+            Filtrar producto
+            <input
+              type="search"
+              name="adjustProductSearch"
+              placeholder="Escribe SKU o nombre para filtrar…"
+              [ngModel]="adjustProductSearch()"
+              (ngModelChange)="adjustProductSearch.set($event)"
+            />
+          </label>
+
+          <label>
+            Producto *
+            <select name="adjustProductId" [(ngModel)]="adjustProductId" required>
+              <option [ngValue]="null">Selecciona un producto</option>
+              @for (prod of filteredProductsForAdjust(); track prod.id) {
+                <option [ngValue]="prod.id">{{ prod.sku }} · {{ prod.descripcion }}</option>
+              }
+            </select>
+          </label>
+
+          <div class="form-row">
+            <label>
+              Cantidad *
+              <input
+                type="number"
+                name="adjustQuantity"
+                min="0.001"
+                [step]="selectedAdjustProduct?.permiteFraccion ? '0.001' : '1'"
+                [(ngModel)]="adjustQuantity"
+                required
+              />
+            </label>
+            @if (adjustEntry) {
+              <label>
+                Costo unitario (COP) *
+                <input
+                  type="number"
+                  name="adjustUnitCost"
+                  min="0"
+                  step="0.01"
+                  [(ngModel)]="adjustUnitCost"
+                  required
+                />
+              </label>
+            }
+          </div>
+
+          @if (requiresLotFields) {
+            <div class="lot-box">
+              <strong>Control de vencimiento obligatorio</strong>
+              <div class="form-row">
+                <label>
+                  Número de lote *
+                  <input name="adjustLotNumber" maxlength="80" placeholder="Ej. LOTE-2026-01" [(ngModel)]="adjustLotNumber" required />
+                </label>
+                <label>
+                  Fecha de vencimiento *
+                  <input type="date" name="adjustExpDate" [(ngModel)]="adjustExpDate" required />
+                </label>
+              </div>
+              <label>
+                Fecha de fabricación (opcional)
+                <input type="date" name="adjustMfgDate" [(ngModel)]="adjustMfgDate" />
+              </label>
+            </div>
+          }
+
+          <label>
+            Observación
+            <input
+              name="adjustObservation"
+              maxlength="250"
+              placeholder="Ej. Carga inicial de inventario, conteo físico o merma"
+              [(ngModel)]="adjustObservation"
+            />
+          </label>
+
+          @if (adjustError()) {
+            <p class="alert alert--error" role="alert">{{ adjustError() }}</p>
+          }
+
+          <footer class="modal__actions">
+            <button class="btn btn--secondary" type="button" [disabled]="adjustSaving()" (click)="closeAdjustModal()">Cancelar</button>
+            <button class="btn btn--primary" type="submit" [disabled]="adjustSaving()">
+              {{ adjustSaving() ? 'Guardando…' : (adjustEntry ? 'Registrar entrada' : 'Registrar salida') }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+</section>

@@ -1,0 +1,70 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="num-sucursal">Sucursal <span>*</span>
+    <select id="num-sucursal" formControlName="sucursalId">
+      <option [ngValue]="0" disabled>Selecciona una sucursal</option>
+      @for (b of branches(); track b.id) {
+        <option [ngValue]="b.id">{{ b.codigo }} · {{ b.nombre }}{{ b.activo ? '' : ' (inactiva)' }}</option>
+      }
+    </select>
+    @if (form.controls.sucursalId.touched && form.controls.sucursalId.invalid) {
+      <small>Selecciona una sucursal.</small>
+    }
+    @if (branchError()) { <small>{{ branchError() }}</small> }
+  </label>
+
+  <label for="num-tipo">Tipo de documento <span>*</span>
+    <select id="num-tipo" formControlName="tipoDocumento">
+      @for (dt of docTypes; track dt.value) {
+        <option [value]="dt.value">{{ dt.label }}</option>
+      }
+    </select>
+  </label>
+
+  <label for="num-prefijo">Prefijo (ej. POS-, FE, SETP)
+    <input id="num-prefijo" formControlName="prefijo" maxlength="20" autocomplete="off" placeholder="Ej. POS- o FE" />
+    @if (form.controls.prefijo.touched && form.controls.prefijo.hasError('maxlength')) {
+      <small>Máximo 20 caracteres.</small>
+    }
+  </label>
+
+  <label for="num-resolucion">Número de resolución DIAN (opcional)
+    <input id="num-resolucion" formControlName="resolucion" maxlength="100" autocomplete="off" placeholder="Ej. 18764000001234" />
+  </label>
+
+  <label for="num-inicial">Número inicial <span>*</span>
+    <input id="num-inicial" type="number" min="1" formControlName="numeroInicial" />
+    @if (form.controls.numeroInicial.touched && form.controls.numeroInicial.invalid) {
+      <small>Debe ser mayor o igual a 1.</small>
+    }
+  </label>
+
+  <label for="num-final">Número final autorizado (opcional)
+    <input id="num-final" type="number" min="1" formControlName="numeroFinal" placeholder="Sin límite superior si se deja vacío" />
+    @if (hasRangeError()) {
+      <small>El número final debe ser mayor o igual al número inicial.</small>
+    }
+  </label>
+
+  <label for="num-actual">Consecutivo actual emitido <span>*</span>
+    <input id="num-actual" type="number" [min]="minConsecutivoActual()" formControlName="consecutivoActual" />
+    <small style="color: var(--color-text-secondary);">Próximo consecutivo a emitir: <strong>{{ previewNext() }}</strong></small>
+  </label>
+
+  <label for="num-inicio">Vigencia desde
+    <input id="num-inicio" type="date" formControlName="fechaInicioVigencia" />
+  </label>
+
+  <label for="num-fin">Vigencia hasta
+    <input id="num-fin" type="date" formControlName="fechaFinVigencia" />
+    @if (hasDateError()) {
+      <small>La fecha final no puede ser anterior a la fecha inicial.</small>
+    }
+  </label>
+
+  <app-form-actions
+    [processing]="processing"
+    [disabled]="form.invalid || hasRangeError() || hasDateError() || branchLoading()"
+    (submitted)="submit()"
+    (cancelled)="cancelled.emit()"
+  />
+</form>

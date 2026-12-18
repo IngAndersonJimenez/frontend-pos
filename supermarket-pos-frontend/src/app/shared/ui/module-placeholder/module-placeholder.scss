@@ -1,0 +1,48 @@
+.module-placeholder {
+  display: grid;
+  justify-items: center;
+  padding: clamp(2.5rem, 8vw, 6rem) 1.5rem;
+  text-align: center;
+}
+
+.module-placeholder__mark {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.module-placeholder__mark svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.module-placeholder__eyebrow {
+  margin: 1.25rem 0 0.5rem;
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.module-placeholder h2 {
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: clamp(1.35rem, 3vw, 1.75rem);
+  font-weight: 650;
+}
+
+.module-placeholder__description {
+  max-width: 30rem;
+  margin: 0.75rem 0 0;
+  color: var(--color-text-secondary);
+  line-height: 1.65;
+}

@@ -1,0 +1,100 @@
+<section class="catalog-page">
+  <app-page-header
+    title="Clientes"
+    description="Administra el directorio de clientes para ventas POS y facturación electrónica."
+    actionLabel="Nuevo cliente"
+    [showBreadcrumb]="false"
+    (actionClicked)="openCreate()"
+  />
+
+  @if (notice()) {
+    <p class="alert alert--success" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">
+      {{ error() }}
+      <button type="button" (click)="load()">Reintentar</button>
+    </p>
+  }
+
+  @if (editing() !== undefined) {
+    <section class="form-card">
+      <div class="form-card__heading">
+        <h2>{{ editing() ? 'Editar cliente' : 'Crear cliente' }}</h2>
+        <p>Registra los datos fiscales y de contacto del cliente. Para emitir factura electrónica se requiere documento y correo.</p>
+      </div>
+      <app-cliente-form
+        [empresaId]="currentEmpresaId()"
+        [record]="editing() ?? null"
+        [processing]="saving()"
+        (saved)="save($event)"
+        (cancelled)="editing.set(undefined)"
+      />
+    </section>
+  } @else {
+    @if (details(); as cliente) {
+      <section class="detail-card">
+        <div class="detail-card__heading">
+          <h2>Detalle de cliente</h2>
+          <button type="button" (click)="details.set(null)">Cerrar</button>
+        </div>
+        <dl class="detail-list">
+          <div><dt>ID</dt><dd>{{ cliente.id }}</dd></div>
+          <div><dt>Documento</dt><dd>{{ cliente.numeroDocumento ? (cliente.tipoDocumento || 'DOC') + ' ' + cliente.numeroDocumento : '—' }}</dd></div>
+          <div><dt>Nombre / Razón social</dt><dd>{{ cliente.nombre }}</dd></div>
+          <div><dt>Correo electrónico</dt><dd>{{ cliente.correo || '—' }}</dd></div>
+          <div><dt>Teléfono</dt><dd>{{ cliente.telefono || '—' }}</dd></div>
+          <div><dt>Dirección</dt><dd>{{ cliente.direccion || '—' }}</dd></div>
+          <div><dt>Estado</dt><dd>{{ cliente.activo ? 'Activo' : 'Inactivo' }}</dd></div>
+        </dl>
+      </section>
+    }
+
+    <div class="toolbar">
+      <div class="toolbar__filters">
+        <app-search-input
+          label="Buscar clientes"
+          placeholder="Nombre, documento o correo"
+          (searchChange)="onSearch($event)"
+        />
+        <label class="status-filter" for="cliente-status-filter">
+          Estado
+          <select id="cliente-status-filter" [value]="statusFilter()" (change)="onStatusFilterChange($event)">
+            <option value="ALL">Todos</option>
+            <option value="ACTIVE">Activos</option>
+            <option value="INACTIVE">Inactivos</option>
+          </select>
+        </label>
+      </div>
+      <p>La búsqueda se procesa en el servidor y respeta la paginación.</p>
+    </div>
+
+    <app-data-table
+      [columns]="columns"
+      [rows]="tableRows()"
+      [actions]="actions"
+      [loading]="loading()"
+      [page]="pageData().number"
+      [pageSize]="pageData().size"
+      [totalElements]="pageData().totalElements"
+      [totalPages]="pageData().totalPages"
+      [emptyMessage]="search() ? 'No se encontraron clientes para la búsqueda.' : 'Aún no hay clientes registrados.'"
+      (actionSelected)="onAction($event)"
+      (pageChange)="onPageChange($event)"
+    />
+  }
+</section>
+
+<app-confirm-dialog
+  [open]="pendingStatus() !== null"
+  [title]="pendingStatus()?.activo ? 'Inactivar cliente' : 'Activar cliente'"
+  [message]="
+    pendingStatus()?.activo
+      ? 'El cliente dejará de aparecer como activo en el punto de venta.'
+      : 'El cliente volverá a estar disponible para ventas y facturación electrónica.'
+  "
+  [confirmLabel]="pendingStatus()?.activo ? 'Inactivar' : 'Activar'"
+  [processing]="saving()"
+  (confirmed)="confirmChangeStatus()"
+  (cancelled)="pendingStatus.set(null)"
+/>

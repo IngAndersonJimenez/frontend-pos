@@ -1,0 +1,118 @@
+<section class="saas-page" aria-labelledby="sub-title">
+  <header class="saas-header">
+    <div>
+      <p class="eyebrow">Cuenta SaaS · Facturación de plataforma</p>
+      <h1 id="sub-title">Plan y suscripción</h1>
+      <p class="subtitle">Consulta el plan contratado, la fecha de vencimiento, los módulos habilitados y el historial de pagos de tu suscripción.</p>
+    </div>
+    <div class="btn-group">
+      <a class="btn btn--secondary" routerLink="/administracion/usuarios">Gestionar usuarios</a>
+      <button class="btn btn--primary" type="button" [disabled]="checking() || !activeSubscription()" (click)="verifyExpiration()">
+        {{ checking() ? 'Verificando…' : 'Verificar vigencia' }}
+      </button>
+    </div>
+  </header>
+
+  @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+  @if (loading()) {
+    <section class="card"><p class="empty">Consultando información de tu suscripción…</p></section>
+  } @else if (activeSubscription(); as sub) {
+    <section class="card plan-hero">
+      <div class="plan-hero__head">
+        <div>
+          <span class="eyebrow">{{ sub.socialReason || sub.userEmail }}</span>
+          <h2>{{ sub.planName }}</h2>
+          @if (sub.planDescription) { <p class="muted">{{ sub.planDescription }}</p> }
+        </div>
+        <span
+          class="pill pill--lg"
+          [class.pill--ok]="sub.active && (daysRemaining() === null || daysRemaining()! > 0)"
+          [class.pill--danger]="!sub.active || (daysRemaining() !== null && daysRemaining()! <= 0)"
+        >
+          {{ sub.active ? 'ACTIVA' : 'INACTIVA / VENCIDA' }}
+        </span>
+      </div>
+
+      <div class="kpi-grid">
+        <article class="kpi">
+          <span>Valor del plan</span>
+          <strong>{{ (sub.planPrice ?? sub.paymentAmount ?? 0) | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+          <small>{{ sub.planPeriodDescription || (sub.planMonths ? sub.planMonths + ' mes(es)' : 'Periodicidad estándar') }}</small>
+        </article>
+        <article class="kpi">
+          <span>Vigencia</span>
+          <strong>{{ sub.endDate ? (sub.endDate | date: 'dd/MM/yyyy') : 'Sin fecha límite' }}</strong>
+          <small>Inicio: {{ sub.startDate ? (sub.startDate | date: 'dd/MM/yyyy') : '—' }}</small>
+        </article>
+        <article class="kpi" [class.kpi--warn]="daysRemaining() !== null && daysRemaining()! <= 10 && daysRemaining()! > 0" [class.kpi--danger]="daysRemaining() !== null && daysRemaining()! <= 0">
+          <span>Días restantes</span>
+          <strong>
+            @if (daysRemaining() === null) { — }
+            @else if (daysRemaining()! <= 0) { Vencida }
+            @else { {{ daysRemaining() }} día(s) }
+          </strong>
+          <small>Estado pago: {{ sub.paymentStatus || 'Aprobado' }}</small>
+        </article>
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <p class="empty">No se encontraron suscripciones registradas para este usuario en el servicio SaaS.</p>
+    </section>
+  }
+
+  <section class="card">
+    <h3>Módulos habilitados en tu sesión ({{ modules().length }})</h3>
+    <div class="modules-grid">
+      @for (m of modules(); track m.idModulo) {
+        <article class="module-tile module-tile--readonly">
+          <strong>{{ m.title || m.moduloName }}</strong>
+          <small class="mono">{{ m.path }}</small>
+          @if (m.commercialDescription) {
+            <small class="muted">{{ m.commercialDescription }}</small>
+          }
+        </article>
+      }
+    </div>
+  </section>
+
+  @if (subscriptions().length > 0) {
+    <section class="card">
+      <h3>Historial de suscripciones y pagos</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Plan</th>
+              <th>Inicio</th>
+              <th>Vencimiento</th>
+              <th class="num">Monto</th>
+              <th>Pago</th>
+              <th>Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of subscriptions(); track s.idPagoPlanUser) {
+              <tr>
+                <td class="mono">#{{ s.idPagoPlanUser }}</td>
+                <td><strong>{{ s.planName }}</strong></td>
+                <td>{{ s.startDate ? (s.startDate | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td>{{ s.endDate ? (s.endDate | date: 'dd/MM/yyyy') : '—' }}</td>
+                <td class="num">{{ (s.paymentAmount ?? s.planPrice ?? 0) | currency: 'COP':'symbol-narrow':'1.0-0' }}</td>
+                <td>{{ s.paymentStatus || '—' }}</td>
+                <td>
+                  <span class="pill" [class.pill--ok]="s.active" [class.pill--danger]="!s.active">
+                    {{ s.active ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

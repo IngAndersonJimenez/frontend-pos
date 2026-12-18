@@ -1,0 +1,214 @@
+<section class="tr-panel">
+  @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+
+  @if (creating()) {
+    <section class="card card--lines">
+      <div class="card__head">
+        <div>
+          <h2>Nueva transferencia entre bodegas</h2>
+          <p class="muted">Mueve mercancía entre bodegas de tu empresa conservando costo promedio y lotes FEFO.</p>
+        </div>
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeCreate()">Cancelar</button>
+      </div>
+
+      <div class="form-grid-3">
+        <label>
+          Bodega origen *
+          <select name="originWarehouseId" [(ngModel)]="originWarehouseId">
+            <option [ngValue]="null">Selecciona origen…</option>
+            @for (w of warehouses(); track w.id) {
+              <option [ngValue]="w.id">{{ w.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Bodega destino *
+          <select name="destWarehouseId" [(ngModel)]="destWarehouseId">
+            <option [ngValue]="null">Selecciona destino…</option>
+            @for (w of warehouses(); track w.id) {
+              <option [ngValue]="w.id" [disabled]="w.id === originWarehouseId">{{ w.label }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Observación
+          <input name="observacion" maxlength="250" placeholder="Ej. Surtido de góndola / reposición" [(ngModel)]="observacion" />
+        </label>
+      </div>
+
+      <div class="lines-head">
+        <h3>Productos a transferir ({{ lines.length }})</h3>
+        <button class="btn btn--secondary" type="button" (click)="addLine()">+ Agregar producto</button>
+      </div>
+
+      <div class="lines-list">
+        @for (line of lines; track line.rowId) {
+          <div class="line-row">
+            <app-product-search-picker
+              [selected]="line.selectedProduct"
+              placeholder="Buscar producto por nombre, SKU o escanear código…"
+              (selectedChange)="onSelectProduct(line, $event)"
+            />
+            <input
+              class="qty-input"
+              type="number"
+              min="0.001"
+              step="0.001"
+              aria-label="Cantidad solicitada"
+              [(ngModel)]="line.cantidadSolicitada"
+            />
+            <button
+              class="btn-icon"
+              type="button"
+              [disabled]="lines.length <= 1"
+              aria-label="Quitar línea"
+              (click)="removeLine(line.rowId)"
+            >
+              ×
+            </button>
+          </div>
+        }
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" [(ngModel)]="dispatchImmediately" />
+        <span>Despachar inmediatamente (descuenta de origen y pasa a estado <strong>EN_TRANSITO</strong>)</span>
+      </label>
+
+      <footer class="form-actions">
+        <button class="btn btn--secondary" type="button" [disabled]="saving()" (click)="closeCreate()">Cancelar</button>
+        <button class="btn btn--primary" type="button" [disabled]="saving()" (click)="submitCreate()">
+          {{ saving() ? 'Procesando…' : (dispatchImmediately ? 'Registrar y despachar' : 'Guardar borrador') }}
+        </button>
+      </footer>
+    </section>
+  } @else {
+    <div class="toolbar-row">
+      <div>
+        <h2>Transferencias entre bodegas</h2>
+        <p class="muted">Flujo controlado: Borrador → En tránsito (salida origen) → Recibida (entrada destino con lotes).</p>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn--secondary" type="button" [disabled]="loading()" (click)="load(page())">Actualizar</button>
+        <button class="btn btn--primary" type="button" [disabled]="warehouses().length < 2" (click)="openCreate()">
+          + Nueva transferencia
+        </button>
+      </div>
+    </div>
+
+    @if (warehouses().length < 2) {
+      <p class="alert alert--warn">Necesitas al menos 2 bodegas activas en tu empresa para crear transferencias.</p>
+    }
+
+    @if (detail(); as t) {
+      <section class="card card--detail">
+        <div class="card__head">
+          <div>
+            <h3>Detalle transferencia #{{ t.id }} · {{ t.bodegaOrigenCodigo }} → {{ t.bodegaDestinoCodigo }}</h3>
+            <p class="muted">
+              {{ t.bodegaOrigenNombre }} → {{ t.bodegaDestinoNombre }}
+              @if (t.observacion) { · {{ t.observacion }} }
+            </p>
+          </div>
+          <button class="link-btn" type="button" (click)="detail.set(null)">Cerrar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Producto</th><th class="num">Solicitada</th><th class="num">Enviada</th><th class="num">Recibida</th></tr>
+            </thead>
+            <tbody>
+              @for (l of t.lineas; track l.id) {
+                <tr>
+                  <td><strong>{{ l.descripcion }}</strong> <small class="mono">· {{ l.sku }}</small></td>
+                  <td class="num">{{ l.cantidadSolicitada }}</td>
+                  <td class="num">{{ l.cantidadEnviada ?? '—' }}</td>
+                  <td class="num">{{ l.cantidadRecibida ?? '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+
+    <section class="card">
+      @if (loading()) {
+        <p class="empty">Consultando transferencias…</p>
+      } @else if (!items().length) {
+        <p class="empty">Aún no se han registrado transferencias entre bodegas.</p>
+      } @else {
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Origen → Destino</th>
+                <th>Solicitud</th>
+                <th class="num">Productos</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of items(); track t.id) {
+                <tr>
+                  <td class="mono">#{{ t.id }}</td>
+                  <td>
+                    <strong>{{ t.bodegaOrigenCodigo }} → {{ t.bodegaDestinoCodigo }}</strong>
+                    <div class="muted small">{{ t.bodegaOrigenNombre }} → {{ t.bodegaDestinoNombre }}</div>
+                  </td>
+                  <td>{{ t.fechaSolicitud | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="num">{{ t.lineas.length }}</td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--ok]="t.estado === 'RECIBIDA'"
+                      [class.pill--info]="t.estado === 'EN_TRANSITO'"
+                      [class.pill--warn]="t.estado === 'BORRADOR'"
+                      [class.pill--danger]="t.estado === 'CANCELADA'"
+                    >
+                      {{ t.estado }}
+                    </span>
+                  </td>
+                  <td class="row-actions">
+                    <button class="link-btn" type="button" (click)="detail.set(t)">Detalle</button>
+                    @if (t.estado === 'BORRADOR') {
+                      <button class="link-btn" type="button" [disabled]="saving()" (click)="dispatchTransfer(t)">Despachar</button>
+                      <button class="link-btn link-btn--danger" type="button" (click)="cancelTarget.set(t)">Cancelar</button>
+                    } @else if (t.estado === 'EN_TRANSITO') {
+                      <button class="link-btn" type="button" [disabled]="saving()" (click)="receiveTransfer(t)">Recibir</button>
+                      <button class="link-btn link-btn--danger" type="button" (click)="cancelTarget.set(t)">Cancelar y devolver</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (totalPages() > 1) {
+          <footer class="pager">
+            <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="load(page() - 1)">Anterior</button>
+            <span>Página {{ page() + 1 }} de {{ totalPages() }}</span>
+            <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="load(page() + 1)">Siguiente</button>
+          </footer>
+        }
+      }
+    </section>
+  }
+
+  <app-confirm-dialog
+    [open]="cancelTarget() !== null"
+    title="Cancelar transferencia"
+    [message]="
+      cancelTarget()?.estado === 'EN_TRANSITO'
+        ? 'La transferencia #' + (cancelTarget()?.id ?? '') + ' está en tránsito. Al cancelarla, las unidades despachadas se reintegrarán automáticamente a ' + (cancelTarget()?.bodegaOrigenNombre ?? '') + '.'
+        : '¿Confirmas cancelar el borrador de transferencia #' + (cancelTarget()?.id ?? '') + '?'
+    "
+    confirmLabel="Sí, cancelar"
+    [processing]="saving()"
+    (confirmed)="confirmCancel()"
+    (cancelled)="cancelTarget.set(null)"
+  />
+</section>

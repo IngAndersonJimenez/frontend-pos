@@ -1,0 +1,16 @@
+<section class="catalog-page">
+  <app-page-header title="Marcas" description="Administra las marcas disponibles para el catálogo de productos." actionLabel="Nueva marca" [showBreadcrumb]="false" (actionClicked)="openCreate()" />
+  @if (notice()) { <p class="alert alert--success" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="alert alert--error" role="alert">{{ error() }} <button type="button" (click)="load()">Reintentar</button></p> }
+  @if (editing() !== undefined) {
+    <section class="form-card"><div class="form-card__heading"><h2>{{ editing() ? 'Editar marca' : 'Crear marca' }}</h2><p>Completa los datos requeridos para guardar la marca.</p></div>
+      <app-marca-form [record]="editing() ?? null" [processing]="saving()" (saved)="save($event)" (cancelled)="editing.set(undefined)" />
+    </section>
+  } @else {
+    @if (detailLoading()) { <p class="alert" role="status">Cargando detalle de la marca…</p> }
+    @if (details(); as detail) { <section class="detail-card"><div class="detail-card__heading"><h2>Detalle de la marca</h2><button type="button" (click)="details.set(null)">Cerrar</button></div><dl class="detail-list"><div><dt>ID</dt><dd>{{ detail.id }}</dd></div><div><dt>Descripción</dt><dd>{{ detail.descripcion }}</dd></div><div><dt>Abreviatura</dt><dd>{{ detail.abreviatura || '—' }}</dd></div><div><dt>Estado</dt><dd>{{ detail.activo ? 'Activo' : 'Inactivo' }}</dd></div></dl></section> }
+    <div class="toolbar"><app-search-input label="Filtrar en la página actual" placeholder="Descripción, abreviatura o ID" (searchChange)="onSearch($event)" /><p>La búsqueda se limita a los {{ pageData().content.length }} registros cargados en esta página.</p></div>
+    <app-data-table [columns]="columns" [rows]="visibleRows" [actions]="actions" [loading]="loading()" [page]="pageData().number" [pageSize]="pageData().size" [totalElements]="pageData().totalElements" [totalPages]="pageData().totalPages" [emptyMessage]="search() ? 'No hay coincidencias en esta página.' : 'Aún no hay marcas registradas.'" (actionSelected)="onAction($event)" (pageChange)="onPageChange($event)" />
+  }
+</section>
+<app-confirm-dialog [open]="pendingStatus() !== null" [title]="pendingStatus()?.activo ? 'Inactivar marca' : 'Activar marca'" [message]="pendingStatus()?.activo ? 'La marca dejará de estar activa.' : 'La marca volverá a estar activa.'" [confirmLabel]="pendingStatus()?.activo ? 'Inactivar' : 'Activar'" [processing]="saving()" (confirmed)="changeStatus()" (cancelled)="pendingStatus.set(null)" />

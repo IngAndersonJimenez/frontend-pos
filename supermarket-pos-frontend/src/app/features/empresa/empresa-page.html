@@ -1,0 +1,19 @@
+<section class="empresa-page">
+  <app-page-header title="Datos de la empresa" description="Completa o actualiza la información de la empresa vinculada a tu cuenta." [showBreadcrumb]="false" [showAction]="false" />
+
+  @if (loading()) { <p class="empresa-message" role="status">Consultando los datos de la empresa…</p> }
+  @if (notice()) { <p class="empresa-message empresa-message--success" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="empresa-message empresa-message--error" role="alert">{{ error() }} @if (idUser() !== null) { <button type="button" (click)="load()">Reintentar</button> }</p> }
+
+  @if (!loading() && !error() && idUser() !== null) {
+    <section class="empresa-card">
+      <div class="empresa-card__heading">
+        <div><h2>{{ notFound() ? 'Registrar empresa' : 'Perfil de empresa' }}</h2>
+          <p>{{ notFound() ? 'Aún no existe un registro para esta cuenta. Al guardar se creará con el idUser de la sesión.' : 'El identificador está vinculado a la sesión y no se modifica al actualizar.' }}</p>
+        </div>
+        @if (empresa()) { <span class="empresa-state" [class.empresa-state--inactive]="!empresa()?.activo">{{ empresa()?.activo ? 'Activa' : 'Inactiva' }}</span> }
+      </div>
+      <app-empresa-form [idUser]="idUser()" [record]="empresa()" [processing]="saving()" (saved)="save($event)" />
+    </section>
+  }
+</section>

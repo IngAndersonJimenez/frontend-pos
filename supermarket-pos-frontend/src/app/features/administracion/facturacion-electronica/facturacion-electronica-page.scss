@@ -1,0 +1,14 @@
+@use '../../catalogos/catalog-list.scss';
+
+.fe-form { display: grid; gap: 1rem; }
+.fe-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.span-2 { grid-column: span 2; }
+.fe-grid label, .fe-filter { display: grid; gap: .3rem; color: var(--color-text-secondary); font-size: .78rem; font-weight: 600; }
+.fe-grid input, .fe-grid select, .fe-filter select { width: 100%; min-width: 0; height: 2.45rem; padding: 0 .6rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-text-primary); }
+.fe-checks { display: flex; flex-wrap: wrap; gap: 1rem; }
+.check { display: inline-flex; align-items: center; gap: .45rem; font-size: .82rem; cursor: pointer; }
+.fe-actions { display: flex; justify-content: flex-end; }
+.btn-save { min-height: 2.5rem; padding: .5rem 1rem; border: 0; border-radius: var(--radius-control); background: var(--color-primary); color: #fff; font-weight: 700; cursor: pointer; }
+.btn-save:disabled { opacity: .5; cursor: not-allowed; }
+.fe-toolbar { flex-wrap: wrap; }
+@media (max-width: 820px) { .fe-grid { grid-template-columns: 1fr; } .span-2 { grid-column: auto; } }

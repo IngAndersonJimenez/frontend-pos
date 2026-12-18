@@ -1,0 +1,28 @@
+<form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+  <label for="branch-search">Buscar sucursal <span>*</span>
+    <input id="branch-search" type="search" autocomplete="off" placeholder="Código o nombre" (input)="searchBranches($event)" />
+  </label>
+  <label for="branch-select">Sucursal <span>*</span>
+    <select id="branch-select" formControlName="sucursalId">
+      <option [ngValue]="0" disabled>Selecciona una sucursal</option>
+      @for (branch of branches(); track branch.id) {
+        <option [ngValue]="branch.id" [disabled]="!branch.activa">{{ branch.codigo }} · {{ branch.nombre }}{{ branch.activa ? '' : ' (inactiva)' }}</option>
+      }
+    </select>
+    @if (form.controls.sucursalId.touched && form.controls.sucursalId.invalid) { <small>Selecciona una sucursal activa.</small> }
+    @if (branchLoading()) { <small>Consultando sucursales…</small> }
+    @if (!branchLoading() && !branchError() && branches().length === 0) { <small>No hay sucursales activas disponibles para esta empresa.</small> }
+    @if (branchError()) { <small>{{ branchError() }}</small> }
+  </label>
+  <label for="register-code">Código <span>*</span>
+    <input id="register-code" formControlName="codigo" maxlength="30" autocomplete="off" />
+    @if (form.controls.codigo.touched && (form.controls.codigo.hasError('required') || form.controls.codigo.hasError('pattern'))) { <small>El código es obligatorio.</small> }
+    @if (form.controls.codigo.touched && form.controls.codigo.hasError('maxlength')) { <small>Máximo 30 caracteres.</small> }
+  </label>
+  <label for="register-description">Descripción <span>*</span>
+    <input id="register-description" formControlName="descripcion" maxlength="100" autocomplete="off" />
+    @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) { <small>La descripción es obligatoria.</small> }
+    @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) { <small>Máximo 100 caracteres.</small> }
+  </label>
+  <app-form-actions [processing]="processing" [disabled]="form.invalid || branchLoading() || !!branchError()" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+</form>

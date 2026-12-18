@@ -1,0 +1,455 @@
+<section class="checkout" aria-labelledby="checkout-title">
+  <header class="checkout__header">
+    <div class="checkout__title">
+      <p class="eyebrow">Punto de venta</p>
+      <h1 id="checkout-title">Caja registradora</h1>
+      <p>Escanea productos para agregarlos y mantén el foco en el lector.</p>
+    </div>
+
+    <div class="checkout__session-summary" aria-label="Información de sesión de caja">
+      <div class="checkout__session-copy">
+        <strong>Sesión de caja</strong>
+        @if (posSession.current(); as state) {
+          <span>Caja {{ state.session.codigoCaja }} · #{{ state.session.cajaId }}</span>
+          <span>
+            Sucursal #{{ state.session.sucursalId }} · Sesión #{{ state.session.id }}
+            @if (state.warehouseId) {
+              · Bodega #{{ state.warehouseId }}
+            } @else {
+              · Sin bodega
+            }
+          </span>
+        } @else {
+          <span>No hay una sesión activa</span>
+        }
+      </div>
+      <a class="checkout__session-action" routerLink="/ventas/control-caja">
+        {{ sessionRequiresPriorClose ? 'Reportar cierre' : (posSession.current() ? 'Administrar sesión' : 'Abrir sesión') }}
+      </a>
+    </div>
+
+    <div class="checkout__header-actions">
+      <span
+        class="session-indicator"
+        [class.session-indicator--open]="canOperateRegister"
+      >
+        <span class="session-indicator__dot" aria-hidden="true"></span>
+        {{ sessionRequiresPriorClose ? 'Cierre pendiente' : (posSession.current()?.session?.estado || 'Sesión pendiente') }}
+      </span>
+      <a class="focus-button" routerLink="/ventas/historial" style="text-decoration:none">
+        Historial
+      </a>
+      <button
+        class="focus-button"
+        type="button"
+        (click)="reader?.focus()"
+        [disabled]="!canOperateRegister"
+      >
+        Enfocar lector <kbd>F2</kbd>
+      </button>
+    </div>
+  </header>
+
+  <div class="checkout__layout">
+    <main class="checkout__workarea">
+      @if (lastReceipt; as receipt) {
+        <section class="receipt-card" aria-label="Comprobante de venta confirmada" role="status">
+          <div class="receipt-card__head">
+            <div>
+              <p class="eyebrow">
+                {{ receipt.documentType === 'FACTURA_ELECTRONICA' ? 'Factura electrónica' : 'Venta POS' }} ·
+                {{ receipt.sale.estado }}
+              </p>
+              <h2>Comprobante {{ receipt.electronicDocument?.numeroDocumentoExterno || receipt.sale.consecutivo }}</h2>
+              <p>
+                Cliente: <strong>{{ receipt.customerName }}</strong>
+                @if (receipt.customerEmail) {
+                  · {{ receipt.customerEmail }}
+                }
+                · {{ receipt.sale.fechaVenta | date: 'short' }}
+              </p>
+            </div>
+            <div class="receipt-actions">
+              @if (receipt.documentType === 'FACTURA_ELECTRONICA' && receipt.electronicDocument?.estado !== 'ACEPTADA') {
+                <button
+                  class="modal-button modal-button--primary"
+                  type="button"
+                  [disabled]="electronicActionBusy"
+                  (click)="retryElectronicEmission()"
+                >
+                  {{ electronicActionBusy ? 'Enviando…' : 'Reintentar envío DIAN' }}
+                </button>
+              }
+              @if (receipt.electronicDocument?.tascode && receipt.electronicDocument?.estado !== 'ACEPTADA') {
+                <button
+                  class="modal-button modal-button--secondary"
+                  type="button"
+                  [disabled]="electronicActionBusy"
+                  (click)="verifyElectronicStatus()"
+                >
+                  Verificar estado
+                </button>
+              }
+              <button class="modal-button modal-button--primary" type="button" (click)="printReceipt(80)">
+                Imprimir tirilla
+              </button>
+              <button class="modal-button modal-button--secondary" type="button" (click)="dismissReceipt()">
+                Nueva venta
+              </button>
+            </div>
+          </div>
+          <div class="receipt-card__totals">
+            <div><span>Subtotal</span><strong>{{ money(receipt.sale.subtotal) }}</strong></div>
+            <div><span>Descuento</span><strong>{{ money(receipt.sale.descuento) }}</strong></div>
+            <div><span>Impuestos</span><strong>{{ money(receipt.sale.impuesto) }}</strong></div>
+            <div class="receipt-card__grand">
+              <span>Total pagado</span><strong>{{ money(receipt.sale.total) }}</strong>
+            </div>
+            @if (receipt.cashReceived !== null) {
+              <div><span>Efectivo recibido</span><strong>{{ money(receipt.cashReceived) }}</strong></div>
+              <div><span>Vueltas</span><strong>{{ money(receipt.changeGiven) }}</strong></div>
+            }
+            @if (receipt.electronicDocument; as feDoc) {
+              <div><span>Estado DIAN</span><strong>{{ feDoc.estado }}</strong></div>
+              @if (feDoc.cufe) {
+                <div><span>CUFE</span><strong>{{ feDoc.cufe }}</strong></div>
+              } @else if (feDoc.tascode) {
+                <div><span>Tascode</span><strong>{{ feDoc.tascode }}</strong></div>
+              }
+            }
+          </div>
+          @if (receipt.electronicWarning) {
+            <p class="feedback feedback--error" role="alert">{{ receipt.electronicWarning }}</p>
+          }
+        </section>
+      }
+
+      <section class="scan-card" aria-label="Registro de productos">
+        <div class="section-heading">
+          <span class="section-icon section-icon--scan" aria-hidden="true">↳</span>
+          <div>
+            <h2>Agregar productos</h2>
+            <p>Lee un código de barras, ingresa un SKU o busca por nombre</p>
+          </div>
+        </div>
+        <app-barcode-reader
+          #reader
+          [disabled]="!canOperateRegister"
+          (scanned)="addByCode($event)"
+          (nameSearched)="addByName($event)"
+          (productSelected)="addByCode($event)"
+        />
+        @if (!posSession.current()) {
+          <p class="inline-notice">
+            Abre una sesión desde el <a routerLink="/ventas/control-caja">control de caja</a> para
+            habilitar el lector.
+          </p>
+        } @else if (sessionRequiresPriorClose) {
+          <p class="feedback feedback--error" role="alert">
+            La sesión de caja #{{ posSession.current()!.session.id }} quedó abierta desde el
+            {{ posSession.current()!.session.apertura | date: 'short' }}. Debes reportar el cierre del
+            día anterior en <a routerLink="/ventas/control-caja">control de caja</a> antes de registrar
+            nuevas ventas.
+          </p>
+        } @else if (!posSession.current()?.warehouseId) {
+          <p class="inline-notice">
+            Selecciona una bodega activa en <a routerLink="/ventas/control-caja">control de caja</a> para
+            habilitar el cobro y descuento de inventario.
+          </p>
+        }
+        @if (busy) {
+          <p class="feedback" role="status">
+            <span class="spinner" aria-hidden="true"></span>Consultando producto…
+          </p>
+        }
+        @if (message) {
+          <p class="feedback" [class.feedback--error]="hasError" role="status">{{ message }}</p>
+        }
+        @if (paymentError) {
+          <p class="feedback feedback--error" role="alert">{{ paymentError }}</p>
+        }
+      </section>
+
+      @if (heldSales.items().length) {
+        <section class="scan-card" aria-label="Ventas en espera">
+          <div class="payments-section__head">
+            <h3>Ventas en espera ({{ heldSales.items().length }})</h3>
+          </div>
+          <div class="payment-rows" style="margin-top:.5rem">
+            @for (held of heldSales.items(); track held.id) {
+              <div class="payment-balance payment-balance--ok">
+                <span><strong>{{ held.label }}</strong> · {{ held.unitCount }} uds · {{ money(held.estimatedTotal) }}</span>
+                <span class="payment-row__actions">
+                  <button class="link-action" type="button" (click)="resumeHeldSale(held.id)">Retomar</button>
+                  <button class="remove-payment" type="button" aria-label="Descartar venta en espera" (click)="discardHeldSale(held.id)">×</button>
+                </span>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+      <app-sale-cart
+        [lines]="lines"
+        (quantityChanged)="changeQuantity($event.id, $event.value)"
+        (discountChanged)="changeDiscount($event.id, $event.value)"
+        (remove)="removeLine($event)"
+        (clear)="clearCart()"
+      />
+    </main>
+  </div>
+
+  <footer class="checkout-dock" aria-label="Resumen de la venta">
+    <div class="payment-row__actions">
+      <button class="clear-button" type="button" (click)="clearCart()" [disabled]="!lines.length">
+        Vaciar
+      </button>
+      <button class="modal-button modal-button--secondary" type="button" (click)="holdCurrentSale()" [disabled]="!lines.length">
+        Pausar
+      </button>
+    </div>
+    <div class="dock-stat">
+      <span>Unidades</span><strong>{{ unitCount }}</strong>
+    </div>
+    <label class="dock-paid">
+      <span>Efectivo:</span>
+      <input type="number" min="0" step="0.01" [(ngModel)]="paidValue" placeholder="$ 0" />
+    </label>
+    <div class="dock-total">
+      <span>Estimado:</span><strong>{{ money(estimatedTotal) }}</strong>
+    </div>
+    <div class="dock-change">
+      <span>Vueltas:</span
+      ><strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
+        paidValue === null ? '—' : money(changeValue)
+      }}</strong>
+    </div>
+    <button
+      class="checkout-button"
+      type="button"
+      [disabled]="!lines.length || !canOperateRegister"
+      (click)="openCheckoutModal()"
+    >
+      Finalizar venta
+    </button>
+  </footer>
+
+  @if (checkoutModalOpen) {
+    <div class="customer-modal-backdrop" role="presentation" (click)="closeCheckoutModal()">
+      <section
+        class="customer-modal checkout-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkout-modal-title"
+        (click)="$event.stopPropagation()"
+      >
+        <header class="customer-modal__header">
+          <div>
+            <p class="eyebrow">Finalizar venta</p>
+            <h2 id="checkout-modal-title">Cotización y cobro</h2>
+            <p>Los impuestos y el total definitivo son calculados por el servidor.</p>
+          </div>
+          <button
+            class="customer-modal__close"
+            type="button"
+            aria-label="Cerrar"
+            [disabled]="submittingCheckout"
+            (click)="closeCheckoutModal()"
+          >
+            ×
+          </button>
+        </header>
+
+        <div class="customer-modal__body">
+          <div class="doc-type-switch" role="group" aria-label="Tipo de comprobante">
+            <button
+              type="button"
+              [class.active]="!electronicInvoice"
+              [disabled]="submittingCheckout"
+              (click)="setElectronicInvoice(false)"
+            >
+              Tiquete POS (Consumidor final)
+            </button>
+            <button
+              type="button"
+              [class.active]="electronicInvoice"
+              [disabled]="submittingCheckout"
+              (click)="setElectronicInvoice(true)"
+            >
+              Facturación electrónica
+            </button>
+          </div>
+
+          @if (!electronicInvoice) {
+            <app-customer-picker
+              [companyId]="posSession.current()?.companyId ?? null"
+              (customerSelected)="onCustomerSelected($event)"
+            />
+          } @else {
+            <app-electronic-buyer-form
+              [companyId]="posSession.current()?.companyId ?? null"
+              [disabled]="submittingCheckout"
+              [initialCustomer]="selectedCustomer"
+              (draftChanged)="onElectronicBuyerDraftChanged($event)"
+            />
+          }
+
+          @if (quoting) {
+            <p class="feedback" role="status">
+              <span class="spinner" aria-hidden="true"></span>Calculando impuestos y total definitivo…
+            </p>
+          } @else if (quoteError) {
+            <p class="feedback feedback--error" role="alert">{{ quoteError }}</p>
+          } @else if (quote; as serverQuote) {
+            <div class="quote-summary" aria-label="Totales oficiales de la venta">
+              <div><span>Subtotal</span><strong>{{ money(serverQuote.subtotal) }}</strong></div>
+              <div><span>Descuentos</span><strong>{{ money(serverQuote.descuento) }}</strong></div>
+              <div><span>Impuestos</span><strong>{{ money(serverQuote.impuesto) }}</strong></div>
+              <div class="quote-summary__total">
+                <span>Total a cobrar</span><strong>{{ money(serverQuote.total) }}</strong>
+              </div>
+            </div>
+
+            <div class="payments-section">
+              <div class="payments-section__head">
+                <h3>Medios de pago</h3>
+                <button
+                  class="modal-button modal-button--secondary"
+                  type="button"
+                  (click)="addPaymentRow()"
+                  [disabled]="submittingCheckout || !paymentMethods.length"
+                >
+                  + Agregar medio
+                </button>
+              </div>
+
+              <div class="payment-rows">
+                @for (row of paymentRows; track row.id) {
+                  <div class="payment-row">
+                    <select
+                      [attr.aria-label]="'Medio de pago ' + row.id"
+                      [(ngModel)]="row.medioPagoId"
+                      (ngModelChange)="onPaymentRowChanged()"
+                      [disabled]="submittingCheckout"
+                    >
+                      @for (method of paymentMethods; track method.id) {
+                        <option [ngValue]="method.id">{{ method.descripcion }}</option>
+                      }
+                    </select>
+                    <input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="Valor"
+                      [attr.aria-label]="'Valor pago ' + row.id"
+                      [(ngModel)]="row.valor"
+                      (ngModelChange)="onPaymentRowChanged()"
+                      [disabled]="submittingCheckout"
+                    />
+                    <input
+                      type="text"
+                      maxlength="120"
+                      [placeholder]="requiresReference(row.medioPagoId) ? 'Referencia obligatoria' : 'Referencia (opcional)'"
+                      [attr.aria-label]="'Referencia pago ' + row.id"
+                      [(ngModel)]="row.referencia"
+                      [disabled]="submittingCheckout"
+                    />
+                    <div class="payment-row__actions">
+                      @if (paymentRemaining > 0.005) {
+                        <button
+                          class="link-action"
+                          type="button"
+                          (click)="applyRemainingToRow(row)"
+                          [disabled]="submittingCheckout"
+                        >
+                          Completar
+                        </button>
+                      }
+                      @if (paymentRows.length > 1) {
+                        <button
+                          class="remove-payment"
+                          type="button"
+                          aria-label="Quitar medio de pago"
+                          (click)="removePaymentRow(row.id)"
+                          [disabled]="submittingCheckout"
+                        >
+                          ×
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+
+              @if (cashPaymentTotal > 0) {
+                <div class="cash-calc">
+                  <label>
+                    <span>Efectivo recibido</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      [(ngModel)]="cashReceived"
+                      [disabled]="submittingCheckout"
+                    />
+                  </label>
+                  <div class="cash-calc__change">
+                    <span>Vueltas</span>
+                    <strong [class.dock-change--pending]="modalCashChange < 0">{{
+                      money(modalCashChange)
+                    }}</strong>
+                  </div>
+                </div>
+              }
+
+              <div class="payment-balance" [class.payment-balance--ok]="paymentRemaining === 0">
+                <span>Pagos ingresados: <strong>{{ money(paymentsTotal) }}</strong></span>
+                <span>
+                  @if (paymentRemaining > 0.005) {
+                    Faltan {{ money(paymentRemaining) }}
+                  } @else if (paymentRemaining < -0.005) {
+                    Excede por {{ money(-paymentRemaining) }}
+                  } @else {
+                    Total cubierto exactamente
+                  }
+                </span>
+              </div>
+            </div>
+          }
+
+          @if (checkoutError) {
+            <p class="feedback feedback--error" role="alert">{{ checkoutError }}</p>
+          }
+        </div>
+
+        <footer class="customer-modal__actions">
+          <button
+            class="modal-button modal-button--secondary"
+            type="button"
+            [disabled]="submittingCheckout"
+            (click)="closeCheckoutModal()"
+          >
+            Cancelar
+          </button>
+          <button
+            class="modal-button modal-button--primary"
+            type="button"
+            [disabled]="!canSubmitCheckout"
+            (click)="submitCheckout()"
+          >
+            {{ submittingCheckout ? 'Procesando venta…' : (electronicInvoice ? 'Cobrar y emitir FE' : 'Confirmar cobro') }}
+          </button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  <app-confirm-dialog
+    [open]="confirmClearOpen"
+    title="Vaciar carrito"
+    message="¿Deseas retirar todos los productos escaneados de la venta en curso?"
+    confirmLabel="Vaciar carrito"
+    (confirmed)="confirmClearCart()"
+    (cancelled)="confirmClearOpen = false"
+  />
+</section>

@@ -1,0 +1,252 @@
+<section class="hist-page" aria-labelledby="hist-title">
+  <header class="hist-header">
+    <div>
+      <p class="eyebrow">Punto de venta</p>
+      <h1 id="hist-title">Historial y anulación de ventas</h1>
+      <p class="subtitle">Consulta comprobantes, reimprime tirillas térmicas y anula ventas revirtiendo inventario y caja.</p>
+    </div>
+    <div class="hist-header__actions">
+      <a class="btn btn--secondary" routerLink="/ventas">Volver a caja</a>
+      <button class="btn btn--primary" type="button" [disabled]="loading()" (click)="loadSales(page())">Actualizar</button>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <p class="alert alert--ok" role="status">{{ notice() }}</p>
+  }
+  @if (error()) {
+    <p class="alert alert--error" role="alert">{{ error() }}</p>
+  }
+
+  <section class="kpi-grid" aria-label="Resumen de ventas en página">
+    <article class="kpi-card">
+      <span>Total registros</span>
+      <strong>{{ totalElements() }}</strong>
+    </article>
+    <article class="kpi-card">
+      <span>Pagadas (página)</span>
+      <strong>{{ paidCountVisible() }}</strong>
+    </article>
+    <article class="kpi-card">
+      <span>Anuladas (página)</span>
+      <strong>{{ voidCountVisible() }}</strong>
+    </article>
+    <article class="kpi-card kpi-card--primary">
+      <span>Total pagado (página)</span>
+      <strong>{{ money(paidTotalVisible()) }}</strong>
+    </article>
+  </section>
+
+  <section class="card">
+    <form class="filters" (ngSubmit)="loadSales(0)">
+      <input
+        type="search"
+        name="q"
+        placeholder="Buscar por consecutivo, cliente o documento…"
+        [ngModel]="q()"
+        (ngModelChange)="q.set($event)"
+      />
+      <select name="estado" [ngModel]="estado()" (ngModelChange)="estado.set($event); loadSales(0)">
+        <option value="">Todos los estados</option>
+        <option value="PAGADA">Pagada</option>
+        <option value="BORRADOR">Borrador</option>
+        <option value="ANULADA">Anulada</option>
+      </select>
+      <input type="date" name="desde" aria-label="Desde" [ngModel]="desdeDate()" (ngModelChange)="desdeDate.set($event)" />
+      <input type="date" name="hasta" aria-label="Hasta" [ngModel]="hastaDate()" (ngModelChange)="hastaDate.set($event)" />
+      <button class="btn btn--primary" type="submit" [disabled]="loading()">Filtrar</button>
+      <button class="btn btn--secondary" type="button" (click)="applyTodayFilter()">Hoy</button>
+      <button class="btn btn--secondary" type="button" (click)="clearFilters()">Limpiar</button>
+    </form>
+
+    @if (loading()) {
+      <p class="empty">Consultando ventas…</p>
+    } @else if (!sales().length) {
+      <p class="empty">No se encontraron ventas con los filtros aplicados.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Consecutivo</th>
+              <th>Fecha</th>
+              <th>Tipo</th>
+              <th>Cliente</th>
+              <th>Estado</th>
+              <th class="num">Total</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (sale of sales(); track sale.id) {
+              <tr>
+                <td class="mono"><strong>{{ sale.consecutivo }}</strong></td>
+                <td>{{ sale.fechaVenta | date: 'short' }}</td>
+                <td>
+                  <span class="pill" [class.pill--info]="sale.tipoDocumento === 'FACTURA_ELECTRONICA'" [class.pill--neutral]="sale.tipoDocumento !== 'FACTURA_ELECTRONICA'">
+                    {{ sale.tipoDocumento === 'FACTURA_ELECTRONICA' ? 'FE' : 'POS' }}
+                  </span>
+                </td>
+                <td>
+                  {{ sale.nombreCliente || 'Consumidor final' }}
+                  @if (sale.documentoCliente) {
+                    <small class="mono"> · {{ sale.documentoCliente }}</small>
+                  }
+                </td>
+                <td>
+                  <span
+                    class="pill"
+                    [class.pill--ok]="sale.estado === 'PAGADA'"
+                    [class.pill--danger]="sale.estado === 'ANULADA'"
+                    [class.pill--warn]="sale.estado === 'BORRADOR'"
+                  >
+                    {{ sale.estado }}
+                  </span>
+                </td>
+                <td class="num"><strong>{{ money(sale.total) }}</strong></td>
+                <td class="row-actions">
+                  <button class="link-btn" type="button" (click)="openDetail(sale)">Detalle</button>
+                  <button class="link-btn" type="button" (click)="quickReprint(sale)">Reimprimir</button>
+                  @if (sale.estado === 'PAGADA') {
+                    <a class="link-btn" [routerLink]="['/ventas/devoluciones']" [queryParams]="{ ventaId: sale.id }">Devolver</a>
+                  }
+                  @if (sale.estado !== 'ANULADA') {
+                    <button class="link-btn link-btn--danger" type="button" (click)="openCancelModal(sale)">Anular</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (totalPages() > 1) {
+        <footer class="pager">
+          <button class="btn btn--secondary" type="button" [disabled]="page() <= 0" (click)="loadSales(page() - 1)">Anterior</button>
+          <span>Página {{ page() + 1 }} de {{ totalPages() }}</span>
+          <button class="btn btn--secondary" type="button" [disabled]="page() + 1 >= totalPages()" (click)="loadSales(page() + 1)">Siguiente</button>
+        </footer>
+      }
+    }
+  </section>
+
+  @if (detailSummary(); as summary) {
+    <div class="modal-backdrop" role="presentation" (click)="closeDetail()">
+      <section class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="detail-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">{{ summary.tipoDocumento === 'FACTURA_ELECTRONICA' ? 'Factura electrónica' : 'Venta POS' }}</p>
+            <h2 id="detail-title">Comprobante {{ summary.consecutivo }}</h2>
+          </div>
+          <button class="modal__close" type="button" aria-label="Cerrar" (click)="closeDetail()">×</button>
+        </header>
+
+        <div class="modal__body">
+          @if (detailLoading()) {
+            <p class="empty">Cargando detalle de la venta…</p>
+          } @else if (detailSale(); as sale) {
+            <div class="meta-grid">
+              <div><span>Cliente</span><strong>{{ summary.nombreCliente || 'Consumidor final' }}</strong></div>
+              <div><span>Documento</span><strong>{{ summary.documentoCliente || '—' }}</strong></div>
+              <div><span>Fecha</span><strong>{{ sale.fechaVenta | date: 'short' }}</strong></div>
+              <div><span>Estado</span><strong>{{ sale.estado }}</strong></div>
+            </div>
+
+            @if (detailElectronic(); as fe) {
+              <div class="fe-card">
+                <div><strong>Estado DIAN: {{ fe.estado }}</strong> · {{ fe.numeroDocumentoExterno || fe.prefijo + fe.numeroInterno }}</div>
+                @if (fe.cufe) {
+                  <small class="mono">CUFE: {{ fe.cufe }}</small>
+                } @else if (fe.mensajeRespuesta) {
+                  <small>{{ fe.mensajeRespuesta }}</small>
+                }
+              </div>
+            }
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th class="num">Cant.</th>
+                    <th class="num">Unitario</th>
+                    <th class="num">Desc.</th>
+                    <th class="num">Imp.</th>
+                    <th class="num">Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (line of sale.lineas; track line.id ?? line.productoId) {
+                    <tr>
+                      <td>{{ line.descripcion }} <small class="mono">{{ line.sku }}</small></td>
+                      <td class="num">{{ line.cantidad }}</td>
+                      <td class="num">{{ money(line.precioUnitario) }}</td>
+                      <td class="num">{{ money(line.descuento) }}</td>
+                      <td class="num">{{ money(line.impuesto) }}</td>
+                      <td class="num"><strong>{{ money(line.total) }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <div class="totals-row">
+              <span>Subtotal: <strong>{{ money(sale.subtotal) }}</strong></span>
+              <span>Descuento: <strong>{{ money(sale.descuento) }}</strong></span>
+              <span>Impuestos: <strong>{{ money(sale.impuesto) }}</strong></span>
+              <span>Total: <strong class="grand">{{ money(sale.total) }}</strong></span>
+            </div>
+          }
+
+          <footer class="modal__actions">
+            @if (summary.tipoDocumento === 'FACTURA_ELECTRONICA' && detailElectronic()?.estado !== 'ACEPTADA' && summary.estado === 'PAGADA') {
+              <button class="btn btn--secondary" type="button" [disabled]="electronicBusy()" (click)="retryElectronicFromDetail()">
+                {{ electronicBusy() ? 'Enviando…' : 'Emitir / Reintentar DIAN' }}
+              </button>
+            }
+            <button class="btn btn--secondary" type="button" [disabled]="!detailSale()" (click)="printFromDetail(58)">Tirilla 58mm</button>
+            <button class="btn btn--primary" type="button" [disabled]="!detailSale()" (click)="printFromDetail(80)">Imprimir 80mm</button>
+            @if (summary.estado !== 'ANULADA') {
+              <button class="btn btn--danger" type="button" (click)="openCancelModal(summary)">Anular venta</button>
+            }
+          </footer>
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (cancelTarget(); as target) {
+    <div class="modal-backdrop" role="presentation" (click)="closeCancelModal()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cancel-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Confirmar anulación</p>
+            <h2 id="cancel-title">Anular venta {{ target.consecutivo }}</h2>
+          </div>
+          <button class="modal__close" type="button" aria-label="Cerrar" [disabled]="cancelling()" (click)="closeCancelModal()">×</button>
+        </header>
+        <form class="modal__body" (ngSubmit)="confirmCancel()">
+          <p class="subtitle">
+            Esta acción marcará la venta de <strong>{{ money(target.total) }}</strong> como <strong>ANULADA</strong>,
+            reintegrará las unidades y lotes al inventario y revertirá el movimiento de efectivo en caja si aplica.
+          </p>
+          <label>
+            Motivo de anulación
+            <input
+              name="cancelReason"
+              maxlength="200"
+              placeholder="Ej. Error en digitación o devolución inmediata del cliente"
+              [(ngModel)]="cancelReason"
+              [disabled]="cancelling()"
+            />
+          </label>
+          <footer class="modal__actions">
+            <button class="btn btn--secondary" type="button" [disabled]="cancelling()" (click)="closeCancelModal()">Cancelar</button>
+            <button class="btn btn--danger" type="submit" [disabled]="cancelling()">
+              {{ cancelling() ? 'Anulando…' : 'Confirmar anulación' }}
+            </button>
+          </footer>
+        </form>
+      </section>
+    </div>
+  }
+</section>
