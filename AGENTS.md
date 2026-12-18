@@ -1,6 +1,6 @@
-# Frontend POS (`post-front/supermarket-pos-frontend/`) — Reglas de Ingeniería
+# Frontend POS (`frontend-pos/supermarket-pos-frontend/`) — Reglas de Ingeniería
 
-Complementa las reglas globales de `../AGENTS.md`. Aplica a la aplicación Angular ubicada en `post-front/supermarket-pos-frontend/`.
+Complementa las reglas globales de `../AGENTS.md`. Aplica a la aplicación Angular ubicada en `frontend-pos/supermarket-pos-frontend/` (con repositorio Git propio en `frontend-pos/.git`).
 
 ## Alcance y stack vigente
 
