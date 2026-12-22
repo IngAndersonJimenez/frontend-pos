@@ -2,6 +2,19 @@
   @if (validationError()) {
     <p class="form-error" role="alert">{{ validationError() }}</p>
   }
+  @if (record?.esCompuesto) {
+    <div class="compound-notice" role="status">
+      <strong>Producto compuesto (receta inmutable):</strong>
+      puedes actualizar datos comerciales, precio, códigos de barras e impuestos. Para cambiar componentes crea un nuevo producto compuesto; para armar más o liberar stock usa el módulo de <strong>Inventario</strong>.
+      @if (record?.componentes?.length) {
+        <ul>
+          @for (comp of record?.componentes; track comp.productoHijoId) {
+            <li>{{ comp.sku }} · {{ comp.descripcion }} × {{ comp.cantidad }}</li>
+          }
+        </ul>
+      }
+    </div>
+  }
 
   <fieldset class="section">
     <legend>Datos generales</legend>
@@ -29,10 +42,23 @@
       </label>
       <label>
         Categoría
-        <select name="categoriaId" [(ngModel)]="categoriaId">
+        <select name="categoriaPadreId" [ngModel]="categoriaPadreId" (ngModelChange)="onParentCategoryChange($event)">
           <option [ngValue]="null">Sin categoría</option>
-          @for (cat of categorias; track cat.id) {
+          @for (cat of rootCategories; track cat.id) {
             <option [ngValue]="cat.id">{{ cat.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Subcategoría
+        <select
+          name="subcategoriaId"
+          [(ngModel)]="subcategoriaId"
+          [disabled]="!availableSubcategories.length"
+        >
+          <option [ngValue]="null">{{ availableSubcategories.length ? 'Sin subcategoría' : 'No aplica / sin subcategorías' }}</option>
+          @for (sub of availableSubcategories; track sub.id) {
+            <option [ngValue]="sub.id">{{ sub.descripcion }}</option>
           }
         </select>
       </label>
@@ -55,14 +81,14 @@
         </select>
       </label>
       <label>
-        Gramos de azúcar
+        Gramos de azúcar (g/100 ml — IBUA)
         <input name="gramosAzucar" type="number" min="0" step="0.001" [(ngModel)]="gramosAzucar" placeholder="Opcional" />
       </label>
     </div>
 
     <div class="checks">
-      <label class="check"><input type="checkbox" name="permiteFraccion" [(ngModel)]="permiteFraccion" /> Permite cantidades fraccionarias</label>
-      <label class="check"><input type="checkbox" name="controlaVencimiento" [(ngModel)]="controlaVencimiento" /> Controla lotes y vencimiento (FEFO)</label>
+      <label class="check"><input type="checkbox" name="permiteFraccion" [(ngModel)]="permiteFraccion" [disabled]="!!record?.esCompuesto" /> Permite cantidades fraccionarias</label>
+      <label class="check"><input type="checkbox" name="controlaVencimiento" [(ngModel)]="controlaVencimiento" [disabled]="!!record?.esCompuesto" /> Controla lotes y vencimiento (FEFO)</label>
       <label class="check"><input type="checkbox" name="activo" [(ngModel)]="activo" /> Producto activo</label>
     </div>
   </fieldset>
@@ -71,18 +97,26 @@
     <legend>Precio vigente e historial</legend>
     <div class="grid">
       <label>
-        Precio de venta (COP)
-        <input name="precioVenta" type="number" min="0" step="0.01" [(ngModel)]="precioVenta" placeholder="0.00" />
+        Costo sin IVA (compra ref.)
+        <input name="precioCompraReferencia" type="number" min="0" step="0.01" [(ngModel)]="precioCompraReferencia" placeholder="Opcional" />
       </label>
       <label>
-        Costo / compra referencia
-        <input name="precioCompraReferencia" type="number" min="0" step="0.01" [(ngModel)]="precioCompraReferencia" placeholder="Opcional" />
+        Precio de venta (COP)
+        <input name="precioVenta" type="number" min="0" step="0.01" [(ngModel)]="precioVenta" placeholder="0.00" />
       </label>
       <label>
         Motivo del cambio de precio
         <input name="motivoPrecio" maxlength="180" [(ngModel)]="motivoPrecio" placeholder="Ej. Lista inicial o ajuste proveedor" />
       </label>
     </div>
+
+    <app-price-margin-assistant
+      [cost]="precioCompraReferencia"
+      [sellingPrice]="precioVenta"
+      [taxes]="marginTaxes"
+      costLabel="Costo sin IVA"
+      (applyPrice)="onApplySuggestedPrice($event)"
+    />
 
     @if (record) {
       @if (priceHistoryLoading) {
@@ -128,7 +162,7 @@
               <option [value]="type">{{ type }}</option>
             }
           </select>
-          <input [name]="'bc-factor-' + row.uid" type="number" min="0.000001" step="0.001" [(ngModel)]="row.factorConversion" placeholder="Factor" aria-label="Factor conversión" />
+          <input [name]="'bc-factor-' + row.uid" type="number" min="0.000001" step="any" [(ngModel)]="row.factorConversion" placeholder="Factor" aria-label="Factor conversión" />
           <label class="check"><input type="checkbox" [name]="'bc-main-' + row.uid" [ngModel]="row.principal" (ngModelChange)="setPrimaryBarcode(row.uid, $event)" /> Principal</label>
           <label class="check"><input type="checkbox" [name]="'bc-act-' + row.uid" [(ngModel)]="row.activo" /> Activo</label>
           <button class="btn-del" type="button" aria-label="Quitar código" (click)="removeBarcode(row.uid)">×</button>
@@ -153,7 +187,7 @@
               <option [ngValue]="medida.id">{{ medida.descripcion }}</option>
             }
           </select>
-          <input [name]="'pr-fac-' + row.uid" type="number" min="0.000001" step="0.001" [(ngModel)]="row.factorABase" placeholder="Factor a base" aria-label="Factor a base" />
+          <input [name]="'pr-fac-' + row.uid" type="number" min="0.000001" step="any" [(ngModel)]="row.factorABase" placeholder="Factor a base" aria-label="Factor a base" />
           <label class="check"><input type="checkbox" [name]="'pr-c-' + row.uid" [(ngModel)]="row.permiteCompra" /> Compra</label>
           <label class="check"><input type="checkbox" [name]="'pr-v-' + row.uid" [(ngModel)]="row.permiteVenta" /> Venta</label>
           <label class="check"><input type="checkbox" [name]="'pr-a-' + row.uid" [(ngModel)]="row.activo" /> Activa</label>
@@ -173,23 +207,58 @@
     } @else {
       @for (row of taxes(); track row.uid) {
         <div class="row-grid row-grid--tax">
-          <select [name]="'tx-id-' + row.uid" [(ngModel)]="row.impuestoId" aria-label="Impuesto">
+          <select [name]="'tx-id-' + row.uid" [(ngModel)]="row.impuestoId" (ngModelChange)="onTaxChanged(row)" aria-label="Impuesto">
             @for (imp of impuestos; track imp.id) {
-              <option [ngValue]="imp.id">{{ imp.codigo }} · {{ imp.descripcion }} ({{ imp.porcentaje }}%)</option>
+              <option [ngValue]="imp.id">{{ imp.codigo }} · {{ imp.descripcion }} ({{ imp.tipo === 'PORCENTAJE' ? imp.porcentaje + '%' : '$' + imp.porcentaje }})</option>
             }
           </select>
-          <input [name]="'tx-val-' + row.uid" type="number" min="0" step="0.01" [(ngModel)]="row.valorEspecifico" placeholder="Valor específico (opcional)" aria-label="Valor específico" />
+          @if (isFixedTaxRow(row)) {
+            <input
+              [name]="'tx-val-' + row.uid"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="row.valorEspecifico"
+              [placeholder]="fixedTaxPlaceholder(row)"
+              aria-label="Valor fijo por unidad"
+            />
+          } @else {
+            <input
+              class="tax-computed"
+              [name]="'tx-calc-' + row.uid"
+              type="text"
+              [value]="computedTaxDisplay(row)"
+              readonly
+              aria-label="Valor calculado del impuesto"
+              title="Calculado automáticamente a partir del precio de venta"
+            />
+          }
           <label class="check"><input type="checkbox" [name]="'tx-inc-' + row.uid" [(ngModel)]="row.incluidoEnPrecio" /> Incluido en precio</label>
           <label class="check"><input type="checkbox" [name]="'tx-act-' + row.uid" [(ngModel)]="row.activo" /> Activo</label>
           <button class="btn-del" type="button" aria-label="Quitar impuesto" (click)="removeTax(row.uid)">×</button>
         </div>
       }
+      @if (hasFixedTaxSelected) {
+        <p class="hint">En impuestos de tipo VALOR_FIJO como IBUA (tarifa por cada 100 ml), si vendes por envase ingresa el valor fijo por unidad: (ml / 100) × tarifa.</p>
+      } @else {
+        <p class="hint">El valor del impuesto se calcula automáticamente a partir del precio de venta ingresado.</p>
+      }
     }
   </fieldset>
+
+  @if (validationError()) {
+    <p class="form-error" role="alert">{{ validationError() }}</p>
+  } @else if (missingRequirements.length) {
+    <p class="form-missing" role="status">
+      <strong>Falta para poder guardar:</strong> {{ missingRequirements.join(' · ') }}
+    </p>
+  }
 
   <app-form-actions
     [saveLabel]="record ? 'Actualizar producto' : 'Crear producto'"
     [processing]="processing"
+    [disabled]="!canSubmit || priceHistoryLoading"
+    (submitted)="submit()"
     (cancelled)="cancelled.emit()"
   />
 </form>

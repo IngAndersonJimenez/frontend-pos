@@ -5,6 +5,7 @@ import { environment } from '../../../../environments/environment';
 import { PageResult } from '../../../shared/ui/admin-ui.models';
 import {
   Agrupacion,
+  CrearProductoCompuestoRequest,
   PrecioProducto,
   PrecioProductoRequest,
   Producto,
@@ -39,6 +40,10 @@ export class ProductoApi {
 
   crear(request: ProductoRequest): Observable<Producto> {
     return this.http.post<Producto>(this.endpoint, request);
+  }
+
+  crearCompuesto(request: CrearProductoCompuestoRequest): Observable<Producto> {
+    return this.http.post<Producto>(`${this.endpoint}/compuestos`, request);
   }
 
   actualizar(id: number, request: ProductoRequest): Observable<Producto> {

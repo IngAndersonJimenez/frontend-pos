@@ -1,10 +1,86 @@
 <form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <label>Descripción <span>*</span><input formControlName="descripcion" maxlength="120" autocomplete="off" />
-    @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) { <small>La descripción es obligatoria.</small> }
-    @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) { <small>Máximo 120 caracteres.</small> }
+  <label>
+    Descripción <span>*</span>
+    <input
+      formControlName="descripcion"
+      maxlength="120"
+      autocomplete="off"
+      placeholder="Ej. Lácteos, Leche, Deslactosada"
+    />
+    @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) {
+      <small>La descripción es obligatoria.</small>
+    }
+    @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) {
+      <small>Máximo 120 caracteres.</small>
+    }
   </label>
-  <label>ID de categoría padre (opcional)<input type="number" min="1" formControlName="categoriaPadreId" />
-    @if (form.controls.categoriaPadreId.touched && form.controls.categoriaPadreId.invalid) { <small>Indica un ID mayor que cero.</small> }
-  </label>
-  <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
+
+  <div class="parent-field">
+    <label for="categoria-padre-search">Categoría padre (opcional)</label>
+    <div class="parent-picker">
+      <input
+        id="categoria-padre-search"
+        type="text"
+        autocomplete="off"
+        role="combobox"
+        [attr.aria-expanded]="dropdownOpen()"
+        aria-autocomplete="list"
+        placeholder="Escribe para buscar categoría padre (dejar vacío si es principal)"
+        [value]="parentQuery()"
+        (focus)="onParentFocus()"
+        (blur)="onParentBlur()"
+        (input)="onParentInput($any($event.target).value)"
+        (keydown.escape)="onParentBlur()"
+      />
+      @if (parentQuery() || form.controls.categoriaPadreId.value !== null) {
+        <button
+          type="button"
+          class="parent-picker__clear"
+          aria-label="Quitar categoría padre"
+          (mousedown)="$event.preventDefault()"
+          (click)="clearParent()"
+        >
+          ×
+        </button>
+      }
+
+      @if (dropdownOpen()) {
+        <div class="parent-picker__menu" role="listbox">
+          @if (searchingParent()) {
+            <p class="parent-picker__empty">Buscando categorías…</p>
+          } @else if (!filteredParents().length) {
+            <p class="parent-picker__empty">No se encontraron categorías coincidentes.</p>
+          } @else {
+            @for (cat of filteredParents(); track cat.id) {
+              <button
+                type="button"
+                class="parent-picker__option"
+                role="option"
+                [class.parent-picker__option--selected]="form.controls.categoriaPadreId.value === cat.id"
+                (mousedown)="selectParent(cat, $event)"
+              >
+                <strong>{{ cat.descripcion }}</strong>
+                <span>{{ parentPath(cat) }}</span>
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+
+    @if (invalidParentText()) {
+      <small class="field-error">Selecciona una categoría de la lista o deja el campo vacío para crear una categoría principal.</small>
+    } @else if (form.controls.categoriaPadreId.value !== null) {
+      <small class="field-hint">Se guardará como subcategoría de <strong>{{ parentQuery() }}</strong>.</small>
+    } @else {
+      <small class="field-hint">Si lo dejas vacío se creará como categoría principal.</small>
+    }
+  </div>
+
+  <app-form-actions
+    [processing]="processing"
+    [disabled]="form.invalid"
+    (submitted)="submit()"
+    (cancelled)="cancelled.emit()"
+  />
 </form>

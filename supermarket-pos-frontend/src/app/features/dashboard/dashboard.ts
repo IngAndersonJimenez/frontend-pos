@@ -9,24 +9,6 @@ import { httpErrorMessage } from '../../shared/ui/http-error-message';
 import { DashboardApi } from './dashboard-api';
 import { DashboardPeriodDays, DashboardResumen } from './dashboard.model';
 
-interface QuickLink {
-  label: string;
-  path: string;
-  hint: string;
-}
-
-const ALL_QUICK_LINKS: QuickLink[] = [
-  { label: 'Caja registradora (Ventas)', path: '/ventas', hint: 'Facturar POS y FE' },
-  { label: 'Control de caja', path: '/ventas/control-caja', hint: 'Apertura, movimientos y cierre Z' },
-  { label: 'Historial de ventas', path: '/ventas/historial', hint: 'Reimpresión y anulaciones' },
-  { label: 'Productos', path: '/productos', hint: 'Catálogo, precios e impuestos' },
-  { label: 'Clientes', path: '/clientes', hint: 'Directorio POS y DIAN' },
-  { label: 'Inventario', path: '/inventario', hint: 'Existencias, Kardex y lotes' },
-  { label: 'Compras', path: '/compras', hint: 'Facturas y carga XML DIAN' },
-  { label: 'Cuentas por pagar', path: '/compras/cuentas-por-pagar', hint: 'Cartera y abonos a proveedores' },
-  { label: 'Proveedores', path: '/proveedores', hint: 'Terceros y homologación' },
-];
-
 const CHART_PALETTE = ['#0f766e', '#2563eb', '#d97706', '#7c3aed', '#059669', '#dc2626', '#475569'];
 
 @Component({
@@ -48,9 +30,20 @@ export class Dashboard implements OnInit {
   protected readonly data = signal<DashboardResumen | null>(null);
   protected readonly chartInitOpts: EChartsInitOpts = { renderer: 'svg' };
 
-  protected readonly quickLinks = computed(() =>
-    ALL_QUICK_LINKS.filter((link) => this.authSession.hasModulePermission(link.path)),
+  protected readonly restockItems = computed(() => this.data()?.productosPorReponer ?? []);
+
+  protected readonly categorySales = computed(() => this.data()?.ventasPorCategoria ?? []);
+
+  protected readonly hasCategorySales = computed(() =>
+    this.categorySales().some((c) => c.total > 0),
   );
+
+  protected readonly profitability = computed(() => this.data()?.rentabilidadPeriodo ?? null);
+
+  protected readonly hasProfitabilityData = computed(() => {
+    const r = this.profitability();
+    return Boolean(r && (r.ventasNetas > 0 || r.comprasTotal > 0 || (r.gastosPeriodo ?? 0) > 0));
+  });
 
   protected readonly hasSalesInPeriod = computed(() => {
     const res = this.data();
@@ -159,6 +152,123 @@ export class Dashboard implements OnInit {
     };
   });
 
+  protected readonly categoryChartOptions = computed<EChartsCoreOption>(() => {
+    const ordered = [...this.categorySales()].reverse();
+    return {
+      color: ['#0f766e'],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params: unknown) => {
+          const items = Array.isArray(params) ? params : [];
+          if (!items.length) return '';
+          const idx = (items[0] as { dataIndex?: number }).dataIndex ?? 0;
+          const row = ordered[idx];
+          if (!row) return '';
+          const total = Math.round(row.total).toLocaleString('es-CO');
+          const units = Number(row.unidades).toLocaleString('es-CO', { maximumFractionDigits: 1 });
+          return `<strong>${row.categoria}</strong><br/>Ventas: $${total} (${row.porcentaje.toFixed(1)}%)<br/>Unidades: ${units}`;
+        },
+      },
+      grid: { top: 8, left: 10, right: 64, bottom: 16, containLabel: true },
+      xAxis: {
+        type: 'value',
+        axisLabel: {
+          color: '#64748b',
+          fontSize: 11,
+          formatter: (v: number) => this.compactCop(v),
+        },
+        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+      },
+      yAxis: {
+        type: 'category',
+        data: ordered.map((c) => this.truncateLabel(c.categoria, 22)),
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: { color: '#334155', fontSize: 11 },
+      },
+      series: [
+        {
+          name: 'Ventas (COP)',
+          type: 'bar',
+          barMaxWidth: 20,
+          itemStyle: { borderRadius: [0, 6, 6, 0] },
+          label: {
+            show: true,
+            position: 'right',
+            color: '#475569',
+            fontSize: 11,
+            formatter: (params: unknown) => {
+              const idx = (params as { dataIndex?: number }).dataIndex ?? 0;
+              const row = ordered[idx];
+              return row ? `${row.porcentaje.toFixed(1)}%` : '';
+            },
+          },
+          data: ordered.map((c) => c.total),
+        },
+      ],
+    };
+  });
+
+  protected readonly profitabilityChartOptions = computed<EChartsCoreOption>(() => {
+    const r = this.profitability();
+    if (!r) return {};
+    const bars = [
+      { label: 'Ventas netas', value: r.ventasNetas, color: '#0f766e' },
+      { label: 'Costo est.', value: r.costoEstimadoVentas, color: '#64748b' },
+      { label: 'Gastos', value: r.gastosPeriodo ?? 0, color: '#d97706' },
+      {
+        label: 'Utilidad neta',
+        value: r.utilidadNetaOperativaEstimada ?? r.utilidadBrutaEstimada,
+        color: (r.utilidadNetaOperativaEstimada ?? r.utilidadBrutaEstimada) >= 0 ? '#059669' : '#dc2626',
+      },
+      { label: 'Compras', value: r.comprasTotal, color: '#2563eb' },
+    ];
+    return {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params: unknown) => {
+          const items = Array.isArray(params) ? params : [];
+          if (!items.length) return '';
+          const idx = (items[0] as { dataIndex?: number }).dataIndex ?? 0;
+          const row = bars[idx];
+          if (!row) return '';
+          const val = Math.round(row.value).toLocaleString('es-CO');
+          return `<strong>${row.label}</strong><br/>$${val}`;
+        },
+      },
+      grid: { top: 18, left: 10, right: 12, bottom: 20, containLabel: true },
+      xAxis: {
+        type: 'category',
+        data: bars.map((b) => b.label),
+        axisLine: { lineStyle: { color: '#cbd5e1' } },
+        axisLabel: { color: '#475569', fontSize: 11 },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: {
+          color: '#64748b',
+          fontSize: 11,
+          formatter: (v: number) => this.compactCop(v),
+        },
+        splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } },
+      },
+      series: [
+        {
+          type: 'bar',
+          barMaxWidth: 38,
+          data: bars.map((b) => ({
+            value: b.value,
+            itemStyle: {
+              color: b.color,
+              borderRadius: b.value >= 0 ? [6, 6, 0, 0] : [0, 0, 6, 6],
+            },
+          })),
+        },
+      ],
+    };
+  });
+
   ngOnInit(): void {
     this.load(this.selectedPeriod());
   }
@@ -195,5 +305,17 @@ export class Dashboard implements OnInit {
     const parts = isoDate.split('-');
     if (parts.length !== 3) return isoDate;
     return `${parts[2]}/${parts[1]}`;
+  }
+
+  private compactCop(value: number): string {
+    const abs = Math.abs(value);
+    const sign = value < 0 ? '-' : '';
+    if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+    if (abs >= 1_000) return `${sign}${Math.round(abs / 1_000)}k`;
+    return `${sign}${Math.round(abs)}`;
+  }
+
+  private truncateLabel(label: string, max: number): string {
+    return label.length > max ? `${label.slice(0, max - 1)}…` : label;
   }
 }

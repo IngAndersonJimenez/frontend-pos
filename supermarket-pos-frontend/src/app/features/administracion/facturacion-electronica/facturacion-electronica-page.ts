@@ -1,3 +1,4 @@
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -22,7 +23,7 @@ interface DocumentRow {
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, PageHeader, SearchInput, DataTable],
+  imports: [DecimalPipe, FormsModule, PageHeader, SearchInput, DataTable],
   selector: 'app-facturacion-electronica-page',
   styleUrl: './facturacion-electronica-page.scss',
   templateUrl: './facturacion-electronica-page.html',
@@ -38,17 +39,22 @@ export class FacturacionElectronicaPage implements OnInit {
   protected readonly error = signal('');
   protected readonly notice = signal('');
 
-  protected readonly hasSavedPassword = signal(false);
-  protected ambiente: 'PRUEBAS' | 'PRODUCCION' = 'PRUEBAS';
-  protected urlApi = 'https://wrk.tas-la.com/facturacion.v30/invoice/';
-  protected usuarioApi = '';
-  protected claveApi = '';
-  protected prefijoDefecto = 'SETP';
-  protected ciudadDefecto = 'Bogotá D.C.';
-  protected codigoMunicipioDefecto = '11001';
+  protected readonly config = signal<ElectronicBillingConfig | null>(null);
   protected notaDefecto = '';
-  protected habilitado = false;
   protected envioAutomatico = true;
+
+  protected readonly quotaPercentage = computed(() => {
+    const cfg = this.config();
+    if (!cfg || !cfg.facturasLimite || cfg.facturasLimite <= 0 || cfg.facturasEmitidas == null) {
+      return 0;
+    }
+    return Math.min(100, Math.round((cfg.facturasEmitidas / cfg.facturasLimite) * 100));
+  });
+
+  protected readonly isActive = computed(() => {
+    const cfg = this.config();
+    return Boolean(cfg?.habilitado && cfg?.tieneClaveConfigurada);
+  });
 
   protected readonly search = signal('');
   protected readonly estadoFilter = signal('');
@@ -104,7 +110,7 @@ export class FacturacionElectronicaPage implements OnInit {
         },
         error: (err: unknown) => {
           this.loadingConfig.set(false);
-          this.error.set(httpErrorMessage(err, 'No se pudo cargar la configuración de facturación electrónica.'));
+          this.error.set(httpErrorMessage(err, 'No se pudo cargar el estado de facturación electrónica.'));
         },
       });
   }
@@ -116,29 +122,19 @@ export class FacturacionElectronicaPage implements OnInit {
     this.notice.set('');
     this.api
       .saveElectronicBillingConfig({
-        proveedor: 'LAFACTURA',
-        ambiente: this.ambiente,
-        urlApi: this.urlApi.trim() || null,
-        usuarioApi: this.usuarioApi.trim() || null,
-        claveApi: this.claveApi.trim() || null,
-        prefijoDefecto: this.prefijoDefecto.trim() || 'SETP',
-        ciudadDefecto: this.ciudadDefecto.trim() || 'Bogotá D.C.',
-        codigoMunicipioDefecto: this.codigoMunicipioDefecto.trim() || '11001',
         notaDefecto: this.notaDefecto.trim() || null,
-        habilitado: this.habilitado,
         envioAutomatico: this.envioAutomatico,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (saved) => {
           this.savingConfig.set(false);
-          this.claveApi = '';
           this.applyConfig(saved);
-          this.notice.set('Configuración de LaFactura.co guardada correctamente.');
+          this.notice.set('Preferencias de facturación electrónica guardadas correctamente.');
         },
         error: (err: unknown) => {
           this.savingConfig.set(false);
-          this.error.set(httpErrorMessage(err, 'No fue posible guardar la configuración.'));
+          this.error.set(httpErrorMessage(err, 'No fue posible guardar las preferencias.'));
         },
       });
   }
@@ -196,24 +192,18 @@ export class FacturacionElectronicaPage implements OnInit {
         this.actionBusy.set(false);
         this.notice.set(`Documento ${updated.consecutivoVenta}: estado ${updated.estado} (${updated.mensajeRespuesta || 'OK'}).`);
         this.loadDocuments();
+        this.loadConfig();
       },
       error: (err: unknown) => {
         this.actionBusy.set(false);
-        this.error.set(httpErrorMessage(err, 'No fue posible completar la operación con LaFactura.co.'));
+        this.error.set(httpErrorMessage(err, 'No fue posible completar la operación con el proveedor de facturación.'));
       },
     });
   }
 
   private applyConfig(cfg: ElectronicBillingConfig): void {
-    this.ambiente = cfg.ambiente === 'PRODUCCION' ? 'PRODUCCION' : 'PRUEBAS';
-    this.urlApi = cfg.urlApi || 'https://wrk.tas-la.com/facturacion.v30/invoice/';
-    this.usuarioApi = cfg.usuarioApi || '';
-    this.hasSavedPassword.set(cfg.tieneClaveConfigurada);
-    this.prefijoDefecto = cfg.prefijoDefecto || 'SETP';
-    this.ciudadDefecto = cfg.ciudadDefecto || 'Bogotá D.C.';
-    this.codigoMunicipioDefecto = cfg.codigoMunicipioDefecto || '11001';
+    this.config.set(cfg);
     this.notaDefecto = cfg.notaDefecto || '';
-    this.habilitado = cfg.habilitado;
     this.envioAutomatico = cfg.envioAutomatico;
   }
 }

@@ -95,6 +95,7 @@ describe('Checkout POS E2E flow', () => {
     });
     expect(component.lines).toHaveLength(1);
 
+    (component as unknown as { paidValue: number | null }).paidValue = 12000;
     component.openCheckoutModal();
     fixture.detectChanges();
 
@@ -210,6 +211,7 @@ describe('Checkout POS E2E flow', () => {
       costoPromedio: 7500,
     });
 
+    (component as unknown as { paidValue: number | null }).paidValue = 12000;
     component.openCheckoutModal();
     fixture.detectChanges();
 
@@ -373,6 +375,7 @@ describe('Checkout POS E2E flow', () => {
       costoPromedio: 7500,
     });
 
+    (component as unknown as { paidValue: number | null }).paidValue = 10000;
     component.openCheckoutModal();
     fixture.detectChanges();
 
@@ -509,6 +512,7 @@ describe('Checkout POS E2E flow', () => {
       costoPromedio: 7500,
     });
 
+    (component as unknown as { paidValue: number | null }).paidValue = 10000;
     component.openCheckoutModal();
     fixture.detectChanges();
 
@@ -792,5 +796,129 @@ describe('Checkout POS E2E flow', () => {
     expect(authSession.hasModulePermission('/ventas')).toBe(true);
     expect(authSession.hasModulePermission('/ventas/control-caja')).toBe(true);
     expect(authSession.hasModulePermission('/compras')).toBe(false);
+  });
+
+  it('rounds cash payable to $50 COP multiples (13387.5 -> 13400, change 6600) and displays Estimado before Valor pagado', async () => {
+    const fixture = TestBed.createComponent(Checkout);
+    fixture.detectChanges();
+
+    http.expectOne((req) => req.url === `${environment.apiUrl}/v1/medios-pago`).flush({
+      content: [
+        { id: 1, codigo: 'EFECTIVO', descripcion: 'Efectivo', requiereReferencia: false, activo: true },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 100,
+    });
+
+    const comp = fixture.componentInstance as unknown as {
+      addByCode(code: string): void;
+      openCheckoutModal(): void;
+      paidValue: number | null;
+      estimatedTotal: number;
+      estimatedCashTotal: number;
+      changeValue: number;
+      cashPayableTotal: number;
+      cashReceived: number | null;
+      modalCashChange: number;
+    };
+
+    const iva19 = {
+      impuestoId: 1,
+      codigo: 'IVA19',
+      descripcion: 'IVA 19%',
+      porcentaje: 19,
+      tipo: 'PORCENTAJE',
+      valorEspecifico: null,
+      incluidoEnPrecio: false,
+      activo: true,
+    };
+
+    comp.addByCode('2023');
+    http.expectOne(`${environment.apiUrl}/v1/productos/codigo-barras/2023`).flush({
+      id: 2,
+      sku: '2023',
+      descripcion: 'Producto 1',
+      nombreFactura: 'Producto 1',
+      precioVenta: 6250,
+      permiteFraccion: false,
+      activo: true,
+      impuestos: [iva19],
+    });
+    http.expectOne(`${environment.apiUrl}/v1/inventario/productos/2/bodegas/20`).flush({
+      productoId: 2,
+      bodegaId: 20,
+      disponible: 100,
+      costoPromedio: 5000,
+    });
+
+    comp.addByCode('7702177022245');
+    http.expectOne(`${environment.apiUrl}/v1/productos/codigo-barras/7702177022245`).flush({
+      id: 3,
+      sku: '7702177022245',
+      descripcion: 'Leche Entera',
+      nombreFactura: 'Leche Entera',
+      precioVenta: 5000,
+      permiteFraccion: false,
+      activo: true,
+      impuestos: [iva19],
+    });
+    http.expectOne(`${environment.apiUrl}/v1/inventario/productos/3/bodegas/20`).flush({
+      productoId: 3,
+      bodegaId: 20,
+      disponible: 100,
+      costoPromedio: 4000,
+    });
+
+    // Finalizar venta must stay disabled while paidValue is empty or lower than estimatedCashTotal (13400)
+    await fixture.whenStable();
+    const finalizeBtn = fixture.nativeElement.querySelector('button.checkout-button') as HTMLButtonElement;
+    const paidInput = fixture.nativeElement.querySelector('.dock-paid input') as HTMLInputElement;
+    expect(finalizeBtn.disabled).toBe(true);
+
+    paidInput.value = '13350';
+    paidInput.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(finalizeBtn.disabled).toBe(true);
+
+    paidInput.value = '20000';
+    paidInput.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(finalizeBtn.disabled).toBe(false);
+
+    expect(comp.estimatedTotal).toBe(13387.5);
+    expect(comp.estimatedCashTotal).toBe(13400);
+    expect(comp.changeValue).toBe(6600);
+
+    // Dock order: Estimado must appear before Valor pagado
+    const dockText = (fixture.nativeElement.querySelector('.checkout-dock') as HTMLElement).textContent ?? '';
+    expect(dockText).toContain('Estimado:');
+    expect(dockText).toContain('Valor pagado:');
+    expect(dockText).not.toContain('Efectivo:');
+    expect(dockText.indexOf('Estimado:')).toBeLessThan(dockText.indexOf('Valor pagado:'));
+
+    // Modal checkout quote inherits $50 rounding for cash change while keeping exact fiscal quote
+    comp.openCheckoutModal();
+    fixture.detectChanges();
+    http.expectOne((req) => req.url === `${environment.apiUrl}/v1/clientes`).flush({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      number: 0,
+      size: 100,
+    });
+    http.expectOne(`${environment.apiUrl}/v1/ventas/cotizar`).flush({
+      cantidadTotal: 2,
+      subtotal: 11250,
+      descuento: 0,
+      impuesto: 2137.5,
+      total: 13387.5,
+      lineas: [],
+    });
+
+    expect(comp.cashPayableTotal).toBe(13400);
+    expect(comp.cashReceived).toBe(20000);
+    expect(comp.modalCashChange).toBe(6600);
   });
 });

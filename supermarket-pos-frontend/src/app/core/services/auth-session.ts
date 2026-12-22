@@ -95,6 +95,14 @@ export class AuthSession {
       );
     }
 
+    if (requestedPath === '/gastos' || requestedPath.startsWith('/gastos/')) {
+      return session.getModuleDTO.some(
+        (module) =>
+          this.moduleAllowsPath(module, '/compras') ||
+          this.moduleAllowsPath(module, '/administracion'),
+      );
+    }
+
     return false;
   }
 

@@ -6,10 +6,12 @@ import { environment } from '../../../../environments/environment';
 import { BodegaApi } from '../../administracion/bodegas/bodega-api';
 import { CajaApi } from '../../administracion/cajas/caja-api';
 import { SucursalApi } from '../../administracion/sucursales/sucursal-api';
+import { InventarioApi } from '../../inventario/inventario-api';
 import { ProductoApi } from './producto-api';
 
 describe('ProductoApi and admin status toggles', () => {
   let api: ProductoApi;
+  let inventarioApi: InventarioApi;
   let sucursalApi: SucursalApi;
   let cajaApi: CajaApi;
   let bodegaApi: BodegaApi;
@@ -18,6 +20,7 @@ describe('ProductoApi and admin status toggles', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
     api = TestBed.inject(ProductoApi);
+    inventarioApi = TestBed.inject(InventarioApi);
     sucursalApi = TestBed.inject(SucursalApi);
     cajaApi = TestBed.inject(CajaApi);
     bodegaApi = TestBed.inject(BodegaApi);
@@ -80,5 +83,48 @@ describe('ProductoApi and admin status toggles', () => {
     const bReq = http.expectOne((r) => r.url === `${environment.apiUrl}/v1/bodegas/7/activo` && r.params.get('activo') === 'false');
     expect(bReq.request.method).toBe('PATCH');
     bReq.flush({});
+  });
+
+  it('calls compound creation, availability, assemble and decompose REST endpoints', () => {
+    api
+      .crearCompuesto({
+        sku: '1017',
+        descripcion: 'Ancheta 1',
+        nombreFactura: null,
+        marcaId: null,
+        categoriaId: null,
+        agrupacionId: null,
+        medidaInventarioId: 1,
+        precioVenta: 45000,
+        motivoPrecio: null,
+        bodegaId: 1,
+        cantidadInicial: 8,
+        observacionArmado: null,
+        codigosBarras: [],
+        impuestos: [],
+        componentes: [
+          { productoHijoId: 1015, cantidad: 1 },
+          { productoHijoId: 1016, cantidad: 1 },
+        ],
+      })
+      .subscribe();
+    const createReq = http.expectOne(`${environment.apiUrl}/v1/productos/compuestos`);
+    expect(createReq.request.method).toBe('POST');
+    createReq.flush({ id: 1017, sku: '1017', esCompuesto: true });
+
+    inventarioApi.disponibilidadCompuesto(1017, 1).subscribe();
+    const dispReq = http.expectOne(`${environment.apiUrl}/v1/inventario/compuestos/1017/bodegas/1/disponibilidad`);
+    expect(dispReq.request.method).toBe('GET');
+    dispReq.flush({ productoId: 1017, unidadesArmadas: 8, maximoAdicionalArmable: 0, componentes: [] });
+
+    inventarioApi.armarCompuesto(1017, { bodegaId: 1, cantidad: 2, observacion: null }).subscribe();
+    const armReq = http.expectOne(`${environment.apiUrl}/v1/inventario/compuestos/1017/armar`);
+    expect(armReq.request.method).toBe('POST');
+    armReq.flush({ id: 1, tipoOperacion: 'ARMADO', cantidad: 2 });
+
+    inventarioApi.descomponerCompuesto(1017, { bodegaId: 1, cantidad: 3, observacion: 'Liberar' }).subscribe();
+    const descReq = http.expectOne(`${environment.apiUrl}/v1/inventario/compuestos/1017/descomponer`);
+    expect(descReq.request.method).toBe('POST');
+    descReq.flush({ id: 2, tipoOperacion: 'DESARMADO', cantidad: 3 });
   });
 });

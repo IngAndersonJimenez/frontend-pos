@@ -106,7 +106,7 @@
               <span>Total pagado</span><strong>{{ money(receipt.sale.total) }}</strong>
             </div>
             @if (receipt.cashReceived !== null) {
-              <div><span>Efectivo recibido</span><strong>{{ money(receipt.cashReceived) }}</strong></div>
+              <div><span>Valor pagado</span><strong>{{ money(receipt.cashReceived) }}</strong></div>
               <div><span>Vueltas</span><strong>{{ money(receipt.changeGiven) }}</strong></div>
             }
             @if (receipt.electronicDocument; as feDoc) {
@@ -211,13 +211,13 @@
     <div class="dock-stat">
       <span>Unidades</span><strong>{{ unitCount }}</strong>
     </div>
-    <label class="dock-paid">
-      <span>Efectivo:</span>
-      <input type="number" min="0" step="0.01" [(ngModel)]="paidValue" placeholder="$ 0" />
-    </label>
-    <div class="dock-total">
-      <span>Estimado:</span><strong>{{ money(estimatedTotal) }}</strong>
+    <div class="dock-total" [attr.title]="estimatedRoundingDiff > 0 ? 'Exacto fiscal: ' + money(estimatedTotal) + ' (redondeo efectivo $50)' : null">
+      <span>Estimado:</span><strong>{{ money(estimatedCashTotal) }}</strong>
     </div>
+    <label class="dock-paid">
+      <span>Valor pagado:</span>
+      <input type="number" min="0" step="50" [(ngModel)]="paidValue" placeholder="$ 0" />
+    </label>
     <div class="dock-change">
       <span>Vueltas:</span
       ><strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
@@ -227,7 +227,8 @@
     <button
       class="checkout-button"
       type="button"
-      [disabled]="!lines.length || !canOperateRegister"
+      [disabled]="!canFinalizeSale"
+      [attr.title]="!lines.length ? null : (!hasSufficientPaidValue ? 'Ingresa un valor pagado igual o superior al total estimado' : null)"
       (click)="openCheckoutModal()"
     >
       Finalizar venta
@@ -383,12 +384,18 @@
 
               @if (cashPaymentTotal > 0) {
                 <div class="cash-calc">
+                  @if (cashRoundingDiff > 0) {
+                    <div class="cash-calc__round">
+                      <span>Cobro efectivo ($50)</span>
+                      <strong>{{ money(cashPayableTotal) }}</strong>
+                    </div>
+                  }
                   <label>
-                    <span>Efectivo recibido</span>
+                    <span>Valor pagado</span>
                     <input
                       type="number"
                       min="0"
-                      step="0.01"
+                      step="50"
                       [(ngModel)]="cashReceived"
                       [disabled]="submittingCheckout"
                     />

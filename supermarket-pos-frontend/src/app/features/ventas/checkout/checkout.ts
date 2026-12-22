@@ -33,6 +33,7 @@ import { HeldSalesStore } from '../services/held-sales-store';
 import { PosApi } from '../services/pos-api';
 import { PosSession } from '../services/pos-session';
 import { ThermalReceiptPrinter } from '../services/thermal-receipt-printer';
+import { estimateCartLine } from '../utils/tax-estimate';
 
 export interface PaymentDraftRow {
   id: number;
@@ -107,11 +108,31 @@ export class Checkout implements AfterViewInit {
   private currentIdempotencyKey: string | null = null;
 
   protected get estimatedTotal(): number {
-    return this.lines.reduce((sum, line) => sum + this.estimateLine(line), 0);
+    return roundMoney(this.lines.reduce((sum, line) => sum + this.estimateLine(line), 0));
+  }
+
+  protected get estimatedCashTotal(): number {
+    return roundUpTo50Cop(this.estimatedTotal);
+  }
+
+  protected get estimatedRoundingDiff(): number {
+    return roundMoney(this.estimatedCashTotal - this.estimatedTotal);
   }
 
   protected get changeValue(): number {
-    return (Number(this.paidValue) || 0) - this.estimatedTotal;
+    return roundMoney((Number(this.paidValue) || 0) - this.estimatedCashTotal);
+  }
+
+  protected get hasSufficientPaidValue(): boolean {
+    if (this.paidValue === null || this.paidValue === undefined || (this.paidValue as unknown) === '') {
+      return false;
+    }
+    const paid = Number(this.paidValue);
+    return Number.isFinite(paid) && this.estimatedCashTotal > 0 && paid >= this.estimatedCashTotal;
+  }
+
+  protected get canFinalizeSale(): boolean {
+    return this.lines.length > 0 && this.canOperateRegister && this.hasSufficientPaidValue;
   }
 
   protected get unitCount(): number {
@@ -138,10 +159,18 @@ export class Checkout implements AfterViewInit {
     );
   }
 
+  protected get cashPayableTotal(): number {
+    return roundUpTo50Cop(this.cashPaymentTotal);
+  }
+
+  protected get cashRoundingDiff(): number {
+    return roundMoney(this.cashPayableTotal - this.cashPaymentTotal);
+  }
+
   protected get modalCashChange(): number {
     if (this.cashPaymentTotal <= 0) return 0;
-    const received = this.cashReceived === null ? this.cashPaymentTotal : Number(this.cashReceived) || 0;
-    return roundMoney(received - this.cashPaymentTotal);
+    const received = this.cashReceived === null ? this.cashPayableTotal : Number(this.cashReceived) || 0;
+    return roundMoney(received - this.cashPayableTotal);
   }
 
   protected get electronicDataValid(): boolean {
@@ -162,7 +191,7 @@ export class Checkout implements AfterViewInit {
       if (!method || amount <= 0) return false;
       if (method.requiereReferencia && !row.referencia.trim()) return false;
     }
-    if (this.cashPaymentTotal > 0 && this.cashReceived !== null && Number(this.cashReceived) < this.cashPaymentTotal) {
+    if (this.cashPaymentTotal > 0 && this.cashReceived !== null && Number(this.cashReceived) < this.cashPayableTotal) {
       return false;
     }
     return true;
@@ -250,6 +279,12 @@ export class Checkout implements AfterViewInit {
   protected openCheckoutModal(): void {
     const state = this.posSession.current();
     if (!this.lines.length || !state) return;
+    if (!this.hasSufficientPaidValue) {
+      this.fail(
+        `Ingresa un valor pagado igual o superior al total estimado (${this.money(this.estimatedCashTotal)}) antes de finalizar la venta.`,
+      );
+      return;
+    }
     if (this.sessionRequiresPriorClose) {
       this.fail('Debes reportar el cierre de la sesión de caja del día anterior antes de registrar nuevas ventas.');
       return;
@@ -365,7 +400,7 @@ export class Checkout implements AfterViewInit {
       referencia: row.referencia.trim() ? row.referencia.trim() : null,
     }));
 
-    const cashReceivedSnapshot = this.cashPaymentTotal > 0 ? this.cashReceived ?? this.cashPaymentTotal : null;
+    const cashReceivedSnapshot = this.cashPaymentTotal > 0 ? this.cashReceived ?? this.cashPayableTotal : null;
     const changeSnapshot = this.modalCashChange;
 
     this.resolveCustomerForCheckout(state.companyId)
@@ -834,7 +869,7 @@ export class Checkout implements AfterViewInit {
       : [];
     if (this.cashPaymentTotal > 0) {
       const dockPaid = Number(this.paidValue) || 0;
-      this.cashReceived = dockPaid >= this.cashPaymentTotal ? roundMoney(dockPaid) : this.cashPaymentTotal;
+      this.cashReceived = dockPaid >= this.cashPayableTotal ? roundMoney(dockPaid) : this.cashPayableTotal;
     } else {
       this.cashReceived = null;
     }
@@ -844,7 +879,7 @@ export class Checkout implements AfterViewInit {
     if (this.cashPaymentTotal <= 0) {
       this.cashReceived = null;
     } else if (this.cashReceived === null) {
-      this.cashReceived = this.cashPaymentTotal;
+      this.cashReceived = this.cashPayableTotal;
     }
   }
 
@@ -858,11 +893,7 @@ export class Checkout implements AfterViewInit {
   }
 
   private estimateLine(line: CartLine): number {
-    const gross = Math.max(0, Number(line.product.precioVenta || 0) * line.quantity);
-    const taxes = (line.product.impuestos ?? [])
-      .filter((tax) => tax.activo)
-      .reduce((sum, tax) => sum + Number(tax.valorEspecifico || 0) * line.quantity, 0);
-    return Math.max(0, gross - Math.max(0, Number(line.discount || 0)) + taxes);
+    return estimateCartLine(line).lineTotal;
   }
 
   private addProduct(product: Product): void {
@@ -940,6 +971,17 @@ function normalize(value: string): string {
 
 function roundMoney(value: number): number {
   return Math.round((Number.isFinite(value) ? value : 0) * 100) / 100;
+}
+
+/**
+ * Redondea un monto en efectivo al múltiplo de $50 COP inmediatamente superior
+ * (denominación mínima circulante en Colombia), evitando vueltas con centavos o
+ * fracciones imposibles de entregar en caja.
+ */
+function roundUpTo50Cop(value: number): number {
+  const safe = roundMoney(value);
+  if (safe <= 0) return 0;
+  return Math.ceil((safe - 1e-9) / 50) * 50;
 }
 
 function roundQty(value: number): number {

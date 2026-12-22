@@ -1,7 +1,7 @@
 <section class="catalog-page">
   <app-page-header
-    title="Facturación electrónica (LaFactura.co)"
-    description="Configura credenciales cifradas de LaFactura.co API Colombia v3.0 y monitorea los documentos enviados ante la DIAN."
+    title="Facturación electrónica (DIAN)"
+    description="Consulta el estado de habilitación, el cupo de documentos disponibles y monitorea las facturas electrónicas enviadas ante la DIAN."
     [showBreadcrumb]="false"
   />
 
@@ -14,57 +14,77 @@
 
   <section class="form-card">
     <div class="form-card__heading">
-      <h2>Parametrización del proveedor tecnológico</h2>
-      <p>La clave de API se cifra con AES-256-GCM en el servidor y nunca se vuelve a mostrar en texto plano.</p>
+      <div class="fe-status-header">
+        <div>
+          <h2>Estado del servicio</h2>
+          <p>Los parámetros técnicos, credenciales del proveedor tecnológico y resolución DIAN son gestionados por soporte.</p>
+        </div>
+        @if (!loadingConfig()) {
+          <span class="fe-badge" [class.fe-badge--active]="isActive()" [class.fe-badge--pending]="!isActive()">
+            {{ isActive() ? 'Habilitada' : 'Pendiente de parametrización' }}
+          </span>
+        }
+      </div>
     </div>
 
-    <form class="fe-form" (ngSubmit)="saveConfig()">
-      <div class="fe-grid">
-        <label>
-          Ambiente
-          <select name="ambiente" [(ngModel)]="ambiente" [disabled]="loadingConfig()">
-            <option value="PRUEBAS">Pruebas / Habilitación</option>
-            <option value="PRODUCCION">Producción DIAN</option>
-          </select>
-        </label>
-        <label class="span-2">
-          URL API LaFactura.co (v3.0)
-          <input name="urlApi" maxlength="255" [(ngModel)]="urlApi" placeholder="https://wrk.tas-la.com/facturacion.v30/invoice/" />
-        </label>
-        <label>
-          Usuario API
-          <input name="usuarioApi" maxlength="150" [(ngModel)]="usuarioApi" autocomplete="off" />
-        </label>
-        <label>
-          Clave API {{ hasSavedPassword() ? '(configurada — dejar vacía para conservar)' : '' }}
-          <input name="claveApi" type="password" maxlength="200" [(ngModel)]="claveApi" autocomplete="new-password" placeholder="••••••••" />
-        </label>
-        <label>
-          Prefijo resolución
-          <input name="prefijoDefecto" maxlength="20" [(ngModel)]="prefijoDefecto" placeholder="SETP" />
-        </label>
-        <label>
-          Ciudad por defecto
-          <input name="ciudadDefecto" maxlength="100" [(ngModel)]="ciudadDefecto" />
-        </label>
-        <label>
-          Código DANE municipio
-          <input name="codigoMunicipioDefecto" maxlength="10" [(ngModel)]="codigoMunicipioDefecto" placeholder="11001" />
-        </label>
-        <label>
-          Nota por defecto
-          <input name="notaDefecto" maxlength="250" [(ngModel)]="notaDefecto" placeholder="Opcional" />
-        </label>
+    @if (loadingConfig()) {
+      <p class="fe-muted">Consultando estado de facturación electrónica…</p>
+    } @else if (config(); as cfg) {
+      <div class="fe-summary-grid">
+        <div class="fe-stat">
+          <span class="fe-stat__label">Proveedor / Ambiente</span>
+          <strong class="fe-stat__value">{{ cfg.proveedor }} · {{ cfg.ambiente === 'PRODUCCION' ? 'Producción DIAN' : 'Pruebas / Habilitación' }}</strong>
+        </div>
+        <div class="fe-stat">
+          <span class="fe-stat__label">Prefijo autorizado</span>
+          <strong class="fe-stat__value">{{ cfg.prefijoDefecto || '—' }}</strong>
+        </div>
+        <div class="fe-stat">
+          <span class="fe-stat__label">Cupo de facturas</span>
+          @if (cfg.facturasLimite != null) {
+            <strong class="fe-stat__value">
+              {{ cfg.facturasDisponibles ?? 0 | number:'1.0-0' }} disponibles
+            </strong>
+            <span class="fe-stat__sub">
+              {{ cfg.facturasEmitidas ?? 0 | number:'1.0-0' }} de {{ cfg.facturasLimite | number:'1.0-0' }} emitidas ({{ quotaPercentage() }}%)
+            </span>
+            <div class="fe-quota-bar" aria-hidden="true">
+              <div class="fe-quota-bar__fill" [style.width.%]="quotaPercentage()"></div>
+            </div>
+          } @else {
+            <strong class="fe-stat__value">Sin límite registrado</strong>
+          }
+        </div>
       </div>
 
-      <div class="fe-checks">
-        <label class="check"><input type="checkbox" name="habilitado" [(ngModel)]="habilitado" /> Habilitar emisión de facturación electrónica</label>
-        <label class="check"><input type="checkbox" name="envioAutomatico" [(ngModel)]="envioAutomatico" /> Transmitir automáticamente al finalizar venta electrónica</label>
+      @if (!isActive()) {
+        <p class="fe-support-note" role="status">
+          Para activar la emisión electrónica en esta empresa, solicita a soporte registrar las credenciales del proveedor en la parametrización del sistema.
+        </p>
+      }
+    }
+
+    <form class="fe-form" (ngSubmit)="saveConfig()">
+      <div class="fe-prefs">
+        <label>
+          Nota en factura electrónica
+          <input
+            name="notaDefecto"
+            maxlength="250"
+            [(ngModel)]="notaDefecto"
+            [disabled]="loadingConfig()"
+            placeholder="Ej. Gracias por su compra"
+          />
+        </label>
+        <label class="check">
+          <input type="checkbox" name="envioAutomatico" [(ngModel)]="envioAutomatico" [disabled]="loadingConfig()" />
+          Transmitir automáticamente al finalizar venta con facturación electrónica
+        </label>
       </div>
 
       <div class="fe-actions">
         <button class="btn-save" type="submit" [disabled]="savingConfig() || loadingConfig()">
-          {{ savingConfig() ? 'Guardando…' : 'Guardar configuración' }}
+          {{ savingConfig() ? 'Guardando…' : 'Guardar preferencias' }}
         </button>
       </div>
     </form>
@@ -73,7 +93,7 @@
   <section class="form-card">
     <div class="form-card__heading">
       <h2>Documentos electrónicos emitidos</h2>
-      <p>Consulta el estado DIAN (`tascode` / `CUFE`), reintenta envíos fallidos o verifica el estado en LaFactura.co.</p>
+      <p>Consulta el estado DIAN (tascode / CUFE), reintenta envíos fallidos o verifica el estado en el proveedor tecnológico.</p>
     </div>
 
     <div class="toolbar fe-toolbar">

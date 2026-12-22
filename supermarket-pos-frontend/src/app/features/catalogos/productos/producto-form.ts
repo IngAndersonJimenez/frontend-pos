@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormActions } from '../../../shared/ui/form-actions/form-actions';
@@ -6,6 +6,9 @@ import { Categoria } from '../categorias/categoria.model';
 import { Impuesto } from '../impuestos/impuesto.model';
 import { Marca } from '../marcas/marca.model';
 import { Medida } from '../medidas/medida.model';
+import { getRootCategories, getSubcategoriesFor, resolveCategoryHierarchy } from './category-hierarchy';
+import { PriceMarginAssistant } from './price-margin-assistant';
+import { MarginTaxInput, calculateTaxRowAmount } from './price-margin.utils';
 import {
   Agrupacion,
   CodigoBarrasRequest,
@@ -29,7 +32,7 @@ interface TaxRow extends ProductoImpuestoRequest {
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, DatePipe, FormActions],
+  imports: [FormsModule, DatePipe, FormActions, PriceMarginAssistant],
   selector: 'app-producto-form',
   styleUrl: './producto-form.scss',
   templateUrl: './producto-form.html',
@@ -54,7 +57,8 @@ export class ProductoForm implements OnChanges {
   protected descripcion = '';
   protected nombreFactura = '';
   protected marcaId: number | null = null;
-  protected categoriaId: number | null = null;
+  protected categoriaPadreId: number | null = null;
+  protected subcategoriaId: number | null = null;
   protected agrupacionId: number | null = null;
   protected medidaInventarioId: number | null = null;
   protected permiteFraccion = false;
@@ -70,7 +74,28 @@ export class ProductoForm implements OnChanges {
   protected readonly taxes = signal<TaxRow[]>([]);
   private nextUid = 1;
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['categorias'] && !changes['record'] && this.record?.categoriaId != null) {
+      this.syncCategorySelection(this.record.categoriaId);
+      return;
+    }
+    if (!changes['record'] && !changes['medidas'] && !changes['priceHistory']) {
+      return;
+    }
+    if (changes['priceHistory'] && !changes['record']) {
+      const currentPrice = this.priceHistory.find((item) => item.fechaFin === null) ?? this.priceHistory[0];
+      if (this.precioCompraReferencia === null) {
+        this.precioCompraReferencia = currentPrice?.precioCompraReferencia ?? null;
+      }
+      return;
+    }
+    if (changes['medidas'] && !changes['record']) {
+      if (!this.record && !this.medidaInventarioId) {
+        this.medidaInventarioId = this.medidas.find((m) => m.activo)?.id ?? null;
+      }
+      return;
+    }
+
     this.validationError.set('');
     const p = this.record;
     if (!p) {
@@ -78,7 +103,8 @@ export class ProductoForm implements OnChanges {
       this.descripcion = '';
       this.nombreFactura = '';
       this.marcaId = null;
-      this.categoriaId = null;
+      this.categoriaPadreId = null;
+      this.subcategoriaId = null;
       this.agrupacionId = null;
       this.medidaInventarioId = this.medidas.find((m) => m.activo)?.id ?? null;
       this.permiteFraccion = false;
@@ -98,7 +124,7 @@ export class ProductoForm implements OnChanges {
     this.descripcion = p.descripcion;
     this.nombreFactura = p.nombreFactura ?? '';
     this.marcaId = p.marcaId;
-    this.categoriaId = p.categoriaId;
+    this.syncCategorySelection(p.categoriaId);
     this.agrupacionId = p.agrupacionId;
     this.medidaInventarioId = p.medidaInventarioId;
     this.permiteFraccion = p.permiteFraccion;
@@ -283,13 +309,17 @@ export class ProductoForm implements OnChanges {
         return;
       }
       seenTaxes.add(Number(row.impuestoId));
-      if (row.valorEspecifico !== null && Number(row.valorEspecifico) < 0) {
+      const fixedTax = this.isFixedTaxRow(row);
+      if (fixedTax && row.valorEspecifico !== null && Number(row.valorEspecifico) < 0) {
         this.validationError.set('El valor específico de un impuesto no puede ser negativo.');
         return;
       }
       impuestosReq.push({
         impuestoId: Number(row.impuestoId),
-        valorEspecifico: row.valorEspecifico === null || (row.valorEspecifico as unknown) === '' ? null : Number(row.valorEspecifico),
+        valorEspecifico:
+          !fixedTax || row.valorEspecifico === null || (row.valorEspecifico as unknown) === ''
+            ? null
+            : Number(row.valorEspecifico),
         incluidoEnPrecio: row.incluidoEnPrecio,
         activo: row.activo,
       });
@@ -300,7 +330,7 @@ export class ProductoForm implements OnChanges {
       descripcion,
       nombreFactura: this.nombreFactura.trim() || null,
       marcaId: this.marcaId,
-      categoriaId: this.categoriaId,
+      categoriaId: this.subcategoriaId ?? this.categoriaPadreId,
       agrupacionId: this.agrupacionId,
       medidaInventarioId: Number(this.medidaInventarioId),
       permiteFraccion: this.permiteFraccion,
@@ -319,8 +349,149 @@ export class ProductoForm implements OnChanges {
     });
   }
 
+  protected get rootCategories(): Categoria[] {
+    return getRootCategories(this.categorias);
+  }
+
+  protected get availableSubcategories(): Categoria[] {
+    return getSubcategoriesFor(this.categoriaPadreId, this.categorias);
+  }
+
+  protected get missingRequirements(): string[] {
+    const missing: string[] = [];
+    const sku = this.sku.trim();
+    const descripcion = this.descripcion.trim();
+    if (!sku) missing.push('SKU');
+    else if (sku.length > 60) missing.push('SKU (máx. 60 caracteres)');
+
+    if (!descripcion) missing.push('Descripción');
+    else if (descripcion.length > 180) missing.push('Descripción (máx. 180 caracteres)');
+
+    if (!this.medidaInventarioId) missing.push('Medida inventario');
+
+    if (this.precioVenta !== null && (this.precioVenta as unknown) !== '' && Number(this.precioVenta) < 0) {
+      missing.push('Precio de venta mayor o igual a 0');
+    }
+    if (this.gramosAzucar !== null && (this.gramosAzucar as unknown) !== '' && Number(this.gramosAzucar) < 0) {
+      missing.push('Gramos de azúcar mayor o igual a 0');
+    }
+
+    const hasInvalidBarcode = this.barcodes().some(
+      (row) =>
+        !row.codigoBarras.trim() ||
+        row.codigoBarras.trim().length > 50 ||
+        !Number.isFinite(Number(row.factorConversion)) ||
+        Number(row.factorConversion) <= 0,
+    );
+    if (hasInvalidBarcode) missing.push('Código de barras válido y factor > 0');
+
+    const hasInvalidPresentation = this.presentations().some(
+      (row) =>
+        !row.nombre.trim() ||
+        row.nombre.trim().length > 80 ||
+        !row.medidaId ||
+        !Number.isFinite(Number(row.factorABase)) ||
+        Number(row.factorABase) <= 0,
+    );
+    if (hasInvalidPresentation) missing.push('Nombre, medida y factor > 0 en presentaciones');
+
+    const seenTaxes = new Set<number>();
+    let invalidTax = false;
+    for (const row of this.taxes()) {
+      const id = Number(row.impuestoId);
+      if (!id || seenTaxes.has(id)) {
+        invalidTax = true;
+        break;
+      }
+      seenTaxes.add(id);
+      if (this.isFixedTaxRow(row) && row.valorEspecifico !== null && Number(row.valorEspecifico) < 0) {
+        invalidTax = true;
+        break;
+      }
+    }
+    if (invalidTax) missing.push('Impuestos válidos sin repetir');
+
+    return missing;
+  }
+
+  protected get canSubmit(): boolean {
+    return this.missingRequirements.length === 0;
+  }
+
+  protected get marginTaxes(): MarginTaxInput[] {
+    return this.taxes()
+      .map((row) => {
+        const catalog = this.impuestos.find((imp) => imp.id === Number(row.impuestoId));
+        if (!catalog) return null;
+        return {
+          porcentaje: Number(catalog.porcentaje ?? 0),
+          tipo: catalog.tipo,
+          valorEspecifico:
+            row.valorEspecifico === null || (row.valorEspecifico as unknown) === ''
+              ? null
+              : Number(row.valorEspecifico),
+          incluidoEnPrecio: Boolean(row.incluidoEnPrecio),
+          activo: Boolean(row.activo && catalog.activo),
+        };
+      })
+      .filter((item): item is MarginTaxInput => item !== null);
+  }
+
+  protected onApplySuggestedPrice(price: number): void {
+    this.precioVenta = price;
+  }
+
+  protected isFixedTaxRow(row: TaxRow): boolean {
+    const catalog = this.impuestos.find((imp) => imp.id === Number(row.impuestoId));
+    return (catalog?.tipo ?? '').toUpperCase() === 'VALOR_FIJO';
+  }
+
+  protected get hasFixedTaxSelected(): boolean {
+    return this.taxes().some((row) => this.isFixedTaxRow(row));
+  }
+
+  protected onTaxChanged(row: TaxRow): void {
+    if (!this.isFixedTaxRow(row)) {
+      row.valorEspecifico = null;
+    }
+  }
+
+  protected fixedTaxPlaceholder(row: TaxRow): string {
+    const catalog = this.impuestos.find((imp) => imp.id === Number(row.impuestoId));
+    return catalog ? `Valor fijo x und. (defecto ${this.money(catalog.porcentaje)})` : 'Valor fijo x unidad';
+  }
+
+  protected computedTaxDisplay(row: TaxRow): string {
+    const catalog = this.impuestos.find((imp) => imp.id === Number(row.impuestoId));
+    if (!catalog) return '—';
+    const taxInput: MarginTaxInput = {
+      porcentaje: Number(catalog.porcentaje ?? 0),
+      tipo: catalog.tipo,
+      valorEspecifico:
+        row.valorEspecifico === null || (row.valorEspecifico as unknown) === ''
+          ? null
+          : Number(row.valorEspecifico),
+      incluidoEnPrecio: Boolean(row.incluidoEnPrecio),
+      activo: Boolean(row.activo && catalog.activo),
+    };
+    const amount = calculateTaxRowAmount(taxInput, this.marginTaxes, this.precioVenta);
+    if (amount === null) return 'Ingresa precio de venta';
+    return `${this.money(amount)} (${catalog.porcentaje}%)`;
+  }
+
+  protected onParentCategoryChange(parentId: number | null): void {
+    this.categoriaPadreId = parentId;
+    this.subcategoriaId = null;
+  }
+
   protected money(value: number | null): string {
     if (value === null || value === undefined) return '—';
     return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 2 }).format(Number(value));
+  }
+
+  private syncCategorySelection(categoriaId: number | null): void {
+    const hierarchy = resolveCategoryHierarchy(categoriaId, this.categorias);
+    this.categoriaPadreId = hierarchy.parentId;
+    this.subcategoriaId = hierarchy.subcategoryId;
   }
 }

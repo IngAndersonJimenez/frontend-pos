@@ -16,7 +16,24 @@
     </p>
   }
 
-  @if (editing() !== undefined) {
+  @if (creatingCompound()) {
+    <section class="form-card">
+      <div class="form-card__heading">
+        <h2>Crear producto compuesto (ancheta / combo)</h2>
+        <p>Arma un nuevo SKU a partir del inventario disponible en bodega. Los componentes quedarán reservados automáticamente.</p>
+      </div>
+      <app-producto-compuesto-form
+        [processing]="saving()"
+        [marcas]="marcas()"
+        [categorias]="categorias()"
+        [medidas]="medidas()"
+        [impuestos]="impuestos()"
+        [agrupaciones]="agrupaciones()"
+        (saved)="saveCompound($event)"
+        (cancelled)="creatingCompound.set(false)"
+      />
+    </section>
+  } @else if (editing() !== undefined) {
     <section class="form-card">
       <div class="form-card__heading">
         <h2>{{ editing() ? 'Editar producto' : 'Crear producto' }}</h2>
@@ -48,13 +65,35 @@
         </div>
         <dl class="detail-list">
           <div><dt>SKU</dt><dd>{{ detail.sku }}</dd></div>
+          <div><dt>Tipo</dt><dd>{{ detail.esCompuesto ? 'Compuesto (Ancheta / Combo)' : 'Simple' }}</dd></div>
           <div><dt>Nombre factura</dt><dd>{{ detail.nombreFactura || '—' }}</dd></div>
+          <div><dt>Categoría</dt><dd>{{ categoryParentLabel(detail.categoriaId) }}</dd></div>
+          <div><dt>Subcategoría</dt><dd>{{ subcategoryLabel(detail.categoriaId) }}</dd></div>
           <div><dt>Medida base</dt><dd>{{ measureLabel(detail.medidaInventarioId) }}</dd></div>
           <div><dt>Precio venta</dt><dd>{{ detail.precioVenta === null ? 'Sin precio' : money(detail.precioVenta) }}</dd></div>
           <div><dt>Fracción / FEFO</dt><dd>{{ detail.permiteFraccion ? 'Fraccionable' : 'Entero' }} · {{ detail.controlaVencimiento ? 'Controla vencimiento' : 'Sin vencimiento' }}</dd></div>
           <div><dt>Estado</dt><dd>{{ detail.activo ? 'Activo' : 'Inactivo' }}</dd></div>
         </dl>
 
+        @if (detail.esCompuesto && detail.componentes?.length) {
+          <div class="detail-sub">
+            <h3>Receta de componentes (inmutable)</h3>
+            <div class="history-wrap">
+              <table>
+                <thead><tr><th>SKU</th><th>Producto componente</th><th>Cantidad por unidad</th></tr></thead>
+                <tbody>
+                  @for (comp of detail.componentes; track comp.productoHijoId) {
+                    <tr>
+                      <td>{{ comp.sku }}</td>
+                      <td>{{ comp.descripcion }}</td>
+                      <td>{{ comp.cantidad }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
         @if (detail.codigosBarras.length) {
           <div class="detail-sub">
             <h3>Códigos de barras</h3>
@@ -116,12 +155,28 @@
         (searchChange)="onSearch($event)"
       />
       <div class="filters">
+        <button class="btn-compound" type="button" (click)="openCreateCompound()">
+          + Nuevo compuesto (ancheta)
+        </button>
         <label>
           Categoría
           <select [ngModel]="categoryFilter()" (ngModelChange)="onCategoryFilterChange($event)">
             <option [ngValue]="null">Todas</option>
-            @for (cat of categorias(); track cat.id) {
+            @for (cat of rootCategories(); track cat.id) {
               <option [ngValue]="cat.id">{{ cat.descripcion }}</option>
+            }
+          </select>
+        </label>
+        <label>
+          Subcategoría
+          <select
+            [ngModel]="subcategoryFilter()"
+            (ngModelChange)="onSubcategoryFilterChange($event)"
+            [disabled]="!availableSubcategories().length"
+          >
+            <option [ngValue]="null">{{ availableSubcategories().length ? 'Todas' : 'Sin subcategorías' }}</option>
+            @for (sub of availableSubcategories(); track sub.id) {
+              <option [ngValue]="sub.id">{{ sub.descripcion }}</option>
             }
           </select>
         </label>

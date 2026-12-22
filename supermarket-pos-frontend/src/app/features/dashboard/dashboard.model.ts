@@ -21,6 +21,44 @@ export interface ProductoTopVenta {
   total: number;
 }
 
+export type EstadoReposicion = 'AGOTADO' | 'BAJO';
+
+export interface ProductoReposicion {
+  productoId: number;
+  sku: string;
+  descripcion: string;
+  bodegaId: number;
+  bodegaNombre: string;
+  stockActual: number;
+  stockMinimo: number;
+  sugeridoReponer: number;
+  unidadesVendidasPeriodo: number;
+  estado: EstadoReposicion;
+}
+
+export interface VentaCategoriaResumen {
+  categoriaId: number;
+  categoria: string;
+  unidades: number;
+  total: number;
+  porcentaje: number;
+}
+
+export interface RentabilidadPeriodo {
+  ventasTotales: number;
+  ventasNetas: number;
+  costoEstimadoVentas: number;
+  utilidadBrutaEstimada: number;
+  margenBrutoPorcentaje: number;
+  coberturaCostoPorcentaje: number;
+  comprasTotal: number;
+  comprasCantidad: number;
+  balanceComercial: number;
+  gastosPeriodo: number;
+  gastosCantidad: number;
+  utilidadNetaOperativaEstimada: number;
+}
+
 export interface DashboardResumen {
   diasPeriodo: number;
   generadoEn: string;
@@ -38,4 +76,7 @@ export interface DashboardResumen {
   serieVentas: VentaDiaria[];
   ventasPorMedioPago: VentaMedioPagoResumen[];
   topProductos: ProductoTopVenta[];
+  productosPorReponer: ProductoReposicion[];
+  ventasPorCategoria: VentaCategoriaResumen[];
+  rentabilidadPeriodo: RentabilidadPeriodo | null;
 }

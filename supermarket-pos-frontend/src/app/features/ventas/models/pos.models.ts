@@ -19,6 +19,10 @@ export interface Product {
 
 export interface ProductTax {
   impuestoId: number;
+  codigo?: string | null;
+  descripcion?: string | null;
+  porcentaje?: number | string | null;
+  tipo?: 'PORCENTAJE' | 'VALOR_FIJO' | string | null;
   valorEspecifico: number | string | null;
   incluidoEnPrecio: boolean;
   activo: boolean;
@@ -70,19 +74,23 @@ export interface ElectronicBillingConfig {
   notaDefecto: string | null;
   habilitado: boolean;
   envioAutomatico: boolean;
+  facturasLimite?: number | null;
+  facturasEmitidas?: number | null;
+  facturasDisponibles?: number | null;
+  origenConfiguracion?: 'TP_CONFIGURACION' | 'CONFIGURACION_EMPRESA' | string;
 }
 
 export interface ElectronicBillingConfigRequest {
-  proveedor: string;
-  ambiente: 'PRUEBAS' | 'PRODUCCION' | string;
-  urlApi: string | null;
-  usuarioApi: string | null;
-  claveApi: string | null;
-  prefijoDefecto: string;
-  ciudadDefecto: string;
-  codigoMunicipioDefecto: string;
+  proveedor?: string;
+  ambiente?: 'PRUEBAS' | 'PRODUCCION' | string;
+  urlApi?: string | null;
+  usuarioApi?: string | null;
+  claveApi?: string | null;
+  prefijoDefecto?: string;
+  ciudadDefecto?: string;
+  codigoMunicipioDefecto?: string;
   notaDefecto: string | null;
-  habilitado: boolean;
+  habilitado?: boolean;
   envioAutomatico: boolean;
 }
 

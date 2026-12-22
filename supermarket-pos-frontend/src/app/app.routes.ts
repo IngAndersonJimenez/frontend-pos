@@ -191,6 +191,15 @@ export const routes: Routes = [
         ],
       },
       {
+        path: 'gastos',
+        loadComponent: () =>
+          import('./features/gastos/gastos-page').then((module) => module.GastosPage),
+        data: {
+          title: 'Gastos operativos',
+          description: 'Registro, consulta, edición y anulación de gastos OPEX',
+        },
+      },
+      {
         path: 'inventario',
         loadComponent: () =>
           import('./features/inventario/inventario-page').then((module) => module.InventarioPage),

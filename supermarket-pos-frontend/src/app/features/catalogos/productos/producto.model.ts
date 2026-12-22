@@ -38,6 +38,10 @@ export interface PresentacionProductoRequest {
 
 export interface ProductoImpuesto {
   impuestoId: number;
+  codigo?: string | null;
+  descripcion?: string | null;
+  porcentaje?: number | null;
+  tipo?: 'PORCENTAJE' | 'VALOR_FIJO' | string | null;
   valorEspecifico: number | null;
   incluidoEnPrecio: boolean;
   activo: boolean;
@@ -74,6 +78,18 @@ export interface Agrupacion {
   activo: boolean;
 }
 
+export interface ProductoComponente {
+  productoHijoId: number;
+  sku: string;
+  descripcion: string;
+  cantidad: number;
+}
+
+export interface ProductoComponenteRequest {
+  productoHijoId: number;
+  cantidad: number;
+}
+
 export interface Producto {
   id: number;
   sku: string;
@@ -85,12 +101,32 @@ export interface Producto {
   medidaInventarioId: number;
   permiteFraccion: boolean;
   controlaVencimiento: boolean;
+  esCompuesto?: boolean;
   gramosAzucar: number | null;
   activo: boolean;
   precioVenta: number | null;
   codigosBarras: CodigoBarras[];
   presentaciones: PresentacionProducto[];
   impuestos: ProductoImpuesto[];
+  componentes?: ProductoComponente[];
+}
+
+export interface CrearProductoCompuestoRequest {
+  sku: string;
+  descripcion: string;
+  nombreFactura: string | null;
+  marcaId: number | null;
+  categoriaId: number | null;
+  agrupacionId: number | null;
+  medidaInventarioId: number;
+  precioVenta: number | null;
+  motivoPrecio: string | null;
+  bodegaId: number;
+  cantidadInicial: number;
+  observacionArmado: string | null;
+  codigosBarras: CodigoBarrasRequest[];
+  impuestos: ProductoImpuestoRequest[];
+  componentes: ProductoComponenteRequest[];
 }
 
 export interface ProductoRequest {

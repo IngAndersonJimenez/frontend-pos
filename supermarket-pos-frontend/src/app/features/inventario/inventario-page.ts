@@ -11,7 +11,12 @@ import { Sucursal } from '../administracion/sucursales/sucursal.model';
 import { ProductoApi } from '../catalogos/productos/producto-api';
 import { Producto } from '../catalogos/productos/producto.model';
 import { InventarioApi } from './inventario-api';
-import { LoteInventario, MovimientoInventario, StockItem } from './inventario.model';
+import {
+  DisponibilidadCompuesto,
+  LoteInventario,
+  MovimientoInventario,
+  StockItem,
+} from './inventario.model';
 import { TransferenciasPanel } from './components/transferencias-panel/transferencias-panel';
 
 type InventarioTab = 'existencias' | 'kardex' | 'lotes' | 'transferencias';
@@ -84,20 +89,31 @@ export class InventarioPage implements OnInit {
   protected adjustMfgDate = '';
   protected adjustExpDate = '';
 
+  // Modal Armar / Liberar Compuesto
+  protected readonly compoundModalOpen = signal(false);
+  protected readonly compoundLoading = signal(false);
+  protected readonly compoundSaving = signal(false);
+  protected readonly compoundError = signal('');
+  protected readonly compoundAvailability = signal<DisponibilidadCompuesto | null>(null);
+  protected compoundMode: 'ARMAR' | 'DESCOMPONER' = 'ARMAR';
+  protected compoundQuantity: number | null = 1;
+  protected compoundObservation = '';
+
   protected readonly visibleUnits = computed(() =>
     this.stockItems().reduce((sum, item) => sum + Number(item.disponible || 0), 0),
   );
 
   protected readonly visibleValuation = computed(() =>
     this.stockItems().reduce(
-      (sum, item) => sum + Number(item.disponible || 0) * Number(item.costoPromedio || 0),
+      (sum, item) =>
+        sum + (Number(item.disponible || 0) + Number(item.reservado || 0)) * Number(item.costoPromedio || 0),
       0,
     ),
   );
 
   protected readonly filteredProductsForAdjust = computed(() => {
     const q = this.adjustProductSearch().trim().toLowerCase();
-    const list = this.products();
+    const list = this.products().filter((p) => !p.esCompuesto);
     if (!q) return list;
     return list.filter(
       (p) =>
@@ -295,7 +311,8 @@ export class InventarioPage implements OnInit {
     if (!this.selectedWarehouseId()) return;
     this.adjustError.set('');
     this.adjustProductSearch.set('');
-    this.adjustProductId = prefill?.productoId ?? this.products()[0]?.id ?? null;
+    const firstSimple = this.products().find((p) => !p.esCompuesto);
+    this.adjustProductId = prefill && !prefill.esCompuesto ? prefill.productoId : (firstSimple?.id ?? null);
     this.adjustEntry = true;
     this.adjustQuantity = 1;
     this.adjustUnitCost = prefill ? Number(prefill.costoPromedio || 0) : 0;
@@ -304,6 +321,104 @@ export class InventarioPage implements OnInit {
     this.adjustMfgDate = '';
     this.adjustExpDate = '';
     this.adjustModalOpen.set(true);
+  }
+
+  protected openCompoundModal(item: StockItem, mode: 'ARMAR' | 'DESCOMPONER' = 'ARMAR'): void {
+    const bodegaId = this.selectedWarehouseId();
+    if (!bodegaId) return;
+    this.compoundMode = mode;
+    this.compoundQuantity = 1;
+    this.compoundObservation = '';
+    this.compoundError.set('');
+    this.compoundAvailability.set(null);
+    this.compoundModalOpen.set(true);
+    this.compoundLoading.set(true);
+
+    this.inventarioApi
+      .disponibilidadCompuesto(item.productoId, bodegaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (info) => {
+          this.compoundAvailability.set(info);
+          this.compoundLoading.set(false);
+          if (mode === 'ARMAR' && Number(info.maximoAdicionalArmable) <= 0 && Number(info.unidadesArmadas) > 0) {
+            this.compoundMode = 'DESCOMPONER';
+          }
+        },
+        error: (err: unknown) => {
+          this.compoundLoading.set(false);
+          this.compoundError.set(
+            httpErrorMessage(err, 'No fue posible consultar la disponibilidad del producto compuesto.'),
+          );
+        },
+      });
+  }
+
+  protected closeCompoundModal(): void {
+    if (this.compoundSaving()) return;
+    this.compoundModalOpen.set(false);
+    this.compoundError.set('');
+  }
+
+  protected submitCompoundOperation(): void {
+    const info = this.compoundAvailability();
+    const bodegaId = this.selectedWarehouseId();
+    if (!info || !bodegaId) return;
+
+    const qty = Number(this.compoundQuantity);
+    if (!Number.isFinite(qty) || qty <= 0 || !Number.isInteger(qty)) {
+      this.compoundError.set('La cantidad debe ser un número entero mayor que cero.');
+      return;
+    }
+
+    const maxAllowed =
+      this.compoundMode === 'ARMAR'
+        ? Number(info.maximoAdicionalArmable || 0)
+        : Number(info.unidadesArmadas || 0);
+    if (qty > maxAllowed) {
+      this.compoundError.set(
+        this.compoundMode === 'ARMAR'
+          ? `Solo es posible armar hasta ${maxAllowed} unidades adicionales con el stock libre actual.`
+          : `Solo hay ${maxAllowed} unidades armadas disponibles para liberar.`,
+      );
+      return;
+    }
+
+    this.compoundSaving.set(true);
+    this.compoundError.set('');
+    const payload = {
+      bodegaId,
+      cantidad: qty,
+      observacion: this.compoundObservation.trim() || null,
+    };
+    const op$ =
+      this.compoundMode === 'ARMAR'
+        ? this.inventarioApi.armarCompuesto(info.productoId, payload)
+        : this.inventarioApi.descomponerCompuesto(info.productoId, payload);
+
+    op$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res) => {
+        this.compoundSaving.set(false);
+        this.compoundModalOpen.set(false);
+        this.notice.set(
+          this.compoundMode === 'ARMAR'
+            ? `Se armaron ${this.qty(res.cantidad)} unidades de ${res.sku} · ${res.descripcion}. Total armado: ${this.qty(res.unidadesArmadasResultantes)}.`
+            : `Se liberaron ${this.qty(res.cantidad)} unidades de ${res.sku} · ${res.descripcion}. Sus componentes volvieron a inventario libre. Total armado restante: ${this.qty(res.unidadesArmadasResultantes)}.`,
+        );
+        this.refreshAllForWarehouse();
+      },
+      error: (err: unknown) => {
+        this.compoundSaving.set(false);
+        this.compoundError.set(
+          httpErrorMessage(
+            err,
+            this.compoundMode === 'ARMAR'
+              ? 'No fue posible armar unidades del producto compuesto.'
+              : 'No fue posible liberar unidades del producto compuesto.',
+          ),
+        );
+      },
+    });
   }
 
   protected closeAdjustModal(): void {

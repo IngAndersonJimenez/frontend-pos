@@ -1,0 +1,516 @@
+<section class="gastos-page" aria-labelledby="gastos-title">
+  <header class="gastos-header">
+    <div>
+      <p class="eyebrow">Control financiero · OPEX</p>
+      <h1 id="gastos-title">Gastos operativos</h1>
+      <p class="subtitle">
+        Registra arriendos, servicios, nómina, mantenimiento y egresos operativos con trazabilidad de caja y rentabilidad.
+      </p>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn--secondary" (click)="openCategories()">
+        Categorías
+      </button>
+      <button type="button" class="btn btn--secondary" [disabled]="exporting()" (click)="exportCsv()">
+        {{ exporting() ? 'Exportando…' : 'Exportar CSV' }}
+      </button>
+      <button type="button" class="btn btn--primary" (click)="openCreate()">
+        + Nuevo gasto
+      </button>
+    </div>
+  </header>
+
+  @if (notice()) {
+    <p class="alert alert--ok" role="status">{{ notice() }}</p>
+  }
+  @if (error() && !formOpen() && !cancelTarget() && !categoriesOpen()) {
+    <p class="alert alert--error" role="alert">{{ error() }}</p>
+  }
+
+  <div class="kpi-grid">
+    <article class="kpi">
+      <span>Total gastado (registrados)</span>
+      <strong>{{ summary().totalRegistrado | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+      <small>Según los filtros de fecha y búsqueda activos</small>
+    </article>
+    <article class="kpi">
+      <span>Cantidad de gastos</span>
+      <strong>{{ summary().cantidadRegistrada }}</strong>
+      <small>Documentos activos sin anular</small>
+    </article>
+    <article class="kpi">
+      <span>Promedio por gasto</span>
+      <strong>{{ summary().promedioPorGasto | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+      <small>Ticket medio operativo del periodo</small>
+    </article>
+    <article class="kpi">
+      <span>Categoría principal</span>
+      @if (topCategory(); as top) {
+        <strong class="kpi__text">{{ top.categoriaNombre }}</strong>
+        <small>
+          {{ top.total | currency: 'COP':'symbol-narrow':'1.0-0' }} ({{ top.porcentaje | number: '1.0-1' }}%)
+        </small>
+      } @else {
+        <strong class="kpi__text">—</strong>
+        <small>Sin gastos en el periodo</small>
+      }
+    </article>
+  </div>
+
+  @if (summary().porCategoria.length) {
+    <section class="card card--compact" aria-label="Distribución de gastos por categoría">
+      <div class="category-chips">
+        @for (cat of summary().porCategoria; track cat.categoriaId) {
+          <button
+            type="button"
+            class="category-chip"
+            [class.category-chip--active]="filterCategoriaId() === cat.categoriaId"
+            (click)="filterCategoriaId.set(filterCategoriaId() === cat.categoriaId ? null : cat.categoriaId); refreshAll(0)"
+          >
+            <span>{{ cat.categoriaNombre }}</span>
+            <strong>{{ cat.total | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+            <small>{{ cat.porcentaje | number: '1.0-0' }}%</small>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <section class="card">
+    <div class="card__head">
+      <div class="status-tabs" role="tablist" aria-label="Filtrar por estado">
+        @for (tab of statusTabs; track tab.value) {
+          <button
+            type="button"
+            class="tab-pill"
+            [class.tab-pill--active]="filterEstado() === tab.value"
+            (click)="selectStatus(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
+        }
+      </div>
+      <span class="muted">{{ totalElements() }} resultado(s)</span>
+    </div>
+
+    <form class="filters" (ngSubmit)="refreshAll(0)">
+      <label class="filters__search">
+        Buscar
+        <input
+          name="q"
+          type="search"
+          placeholder="Concepto, beneficiario, soporte o categoría…"
+          [ngModel]="q()"
+          (ngModelChange)="q.set($event)"
+        />
+      </label>
+      <label>
+        Desde
+        <input name="desde" type="date" [ngModel]="desde()" (ngModelChange)="desde.set($event)" />
+      </label>
+      <label>
+        Hasta
+        <input name="hasta" type="date" [ngModel]="hasta()" (ngModelChange)="hasta.set($event)" />
+      </label>
+      <label>
+        Categoría
+        <select
+          name="filterCategoriaId"
+          [ngModel]="filterCategoriaId()"
+          (ngModelChange)="filterCategoriaId.set($event ? +$event : null)"
+        >
+          <option [ngValue]="null">Todas</option>
+          @for (cat of categories(); track cat.id) {
+            <option [ngValue]="cat.id">{{ cat.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Medio de pago
+        <select
+          name="filterMedioPagoId"
+          [ngModel]="filterMedioPagoId()"
+          (ngModelChange)="filterMedioPagoId.set($event ? +$event : null)"
+        >
+          <option [ngValue]="null">Todos</option>
+          @for (mp of paymentMethods(); track mp.id) {
+            <option [ngValue]="mp.id">{{ mp.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <div class="filters__actions">
+        <button type="submit" class="btn btn--primary">Filtrar</button>
+        <button type="button" class="btn btn--secondary" (click)="clearFilters()">Limpiar</button>
+      </div>
+    </form>
+
+    @if (loading()) {
+      <p class="empty">Consultando gastos…</p>
+    } @else if (!items().length) {
+      <p class="empty">No se encontraron gastos con los filtros actuales.</p>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Concepto / Beneficiario</th>
+              <th>Categoría</th>
+              <th>Sucursal</th>
+              <th>Medio / Origen</th>
+              <th class="num">Monto</th>
+              <th>Estado</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (g of items(); track g.id) {
+              <tr [class.row--cancelled]="g.estado === 'ANULADO'">
+                <td class="mono">{{ g.fechaGasto | date: 'dd/MM/yyyy' }}</td>
+                <td>
+                  <strong>{{ g.concepto }}</strong>
+                  <div class="cell-meta">
+                    @if (g.beneficiario || g.proveedorNombre) {
+                      <span>{{ g.beneficiario || g.proveedorNombre }}</span>
+                    }
+                    @if (g.numeroSoporte) {
+                      <span class="mono">· Soporte {{ g.numeroSoporte }}</span>
+                    }
+                  </div>
+                  @if (g.estado === 'ANULADO' && g.motivoAnulacion) {
+                    <small class="cancel-note">Anulado: {{ g.motivoAnulacion }}</small>
+                  }
+                </td>
+                <td>
+                  <span class="pill pill--neutral">{{ g.categoriaNombre }}</span>
+                </td>
+                <td>{{ g.sucursalNombre }}</td>
+                <td>
+                  <div>{{ g.medioPagoDescripcion }}</div>
+                  <small class="origin-tag" [class.origin-tag--cash]="g.origenFondos === 'CAJA_SESION'">
+                    @if (g.origenFondos === 'CAJA_SESION') {
+                      Caja #{{ g.cajaSesionId }} ({{ g.cajaSesionEstado || '—' }})
+                    } @else {
+                      Externo / Banco
+                    }
+                  </small>
+                </td>
+                <td class="num">
+                  <strong>{{ g.monto | currency: 'COP':'symbol-narrow':'1.0-0' }}</strong>
+                </td>
+                <td>
+                  <span
+                    class="pill"
+                    [class.pill--ok]="g.estado === 'REGISTRADO'"
+                    [class.pill--danger]="g.estado === 'ANULADO'"
+                  >
+                    {{ g.estado === 'REGISTRADO' ? 'Registrado' : 'Anulado' }}
+                  </span>
+                </td>
+                <td class="row-actions">
+                  @if (g.estado === 'REGISTRADO') {
+                    <button type="button" class="link-btn" (click)="openEdit(g)">Editar</button>
+                  }
+                  <button type="button" class="link-btn" (click)="duplicate(g)">Duplicar</button>
+                  @if (g.estado === 'REGISTRADO') {
+                    <button type="button" class="link-btn link-btn--danger" (click)="openCancel(g)">Anular</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      @if (totalPages() > 1) {
+        <div class="pager">
+          <span>Página {{ page() + 1 }} de {{ totalPages() }}</span>
+          <div class="pager__btns">
+            <button type="button" class="btn btn--secondary" [disabled]="page() === 0" (click)="load(page() - 1)">
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="btn btn--secondary"
+              [disabled]="page() + 1 >= totalPages()"
+              (click)="load(page() + 1)"
+            >
+              Siguiente
+            </button>
+          </div>
+        </div>
+      }
+    }
+  </section>
+
+  @if (formOpen()) {
+    <div class="modal-backdrop" (click)="closeForm()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="gasto-form-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <h2 id="gasto-form-title">
+              @if (editingId()) {
+                Editar gasto #{{ editingId() }}
+              } @else if (duplicatedFromId()) {
+                Duplicar gasto #{{ duplicatedFromId() }}
+              } @else {
+                Registrar nuevo gasto
+              }
+            </h2>
+            <p class="muted">Completa los datos operativos del egreso.</p>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="closeForm()">×</button>
+        </header>
+
+        @if (error()) {
+          <p class="alert alert--error" role="alert">{{ error() }}</p>
+        }
+
+        @if (editingClosedCashSession()) {
+          <p class="alert alert--warn" role="status">
+            Este gasto fue descontado de una sesión de caja ya cerrada. Puedes actualizar datos descriptivos, pero el monto y el origen de fondos están bloqueados para proteger el Cierre Z.
+          </p>
+        }
+
+        <form class="form-grid" (ngSubmit)="submitForm()">
+          <label>
+            Fecha del gasto *
+            <input type="date" name="formFecha" required [(ngModel)]="formFecha" />
+          </label>
+
+          <label>
+            Sucursal *
+            <select name="formSucursalId" required [(ngModel)]="formSucursalId">
+              <option [ngValue]="null">Selecciona sucursal</option>
+              @for (s of branches(); track s.id) {
+                <option [ngValue]="s.id">{{ s.nombre }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Categoría de gasto *
+            <select name="formCategoriaId" required [(ngModel)]="formCategoriaId">
+              <option [ngValue]="null">Selecciona categoría</option>
+              @for (c of activeCategories(); track c.id) {
+                <option [ngValue]="c.id">{{ c.nombre }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Medio de pago *
+            <select name="formMedioPagoId" required [(ngModel)]="formMedioPagoId">
+              <option [ngValue]="null">Selecciona medio de pago</option>
+              @for (m of paymentMethods(); track m.id) {
+                <option [ngValue]="m.id">{{ m.descripcion }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="span-2">
+            Concepto / descripción *
+            <input
+              name="formConcepto"
+              maxlength="180"
+              required
+              placeholder="Ej. Pago energía local, arriendo mes, reparación nevera…"
+              [(ngModel)]="formConcepto"
+            />
+          </label>
+
+          <label>
+            Monto (COP) *
+            <input
+              type="number"
+              name="formMonto"
+              min="0.01"
+              step="0.01"
+              required
+              [disabled]="editingClosedCashSession()"
+              [(ngModel)]="formMonto"
+            />
+          </label>
+
+          <label>
+            N° recibo / soporte (opcional)
+            <input name="formNumeroSoporte" maxlength="80" placeholder="Ej. FAC-458 o REC-12" [(ngModel)]="formNumeroSoporte" />
+          </label>
+
+          <label>
+            Proveedor registrado (opcional)
+            <select name="formProveedorId" [(ngModel)]="formProveedorId" (ngModelChange)="onProviderChange()">
+              <option [ngValue]="null">Sin proveedor vinculado</option>
+              @for (p of providers(); track p.id) {
+                <option [ngValue]="p.id">{{ p.razonSocial }}</option>
+              }
+            </select>
+          </label>
+
+          <label>
+            Beneficiario / tercero (opcional)
+            <input name="formBeneficiario" maxlength="180" placeholder="Nombre o razón social" [(ngModel)]="formBeneficiario" />
+          </label>
+
+          <label class="span-2">
+            Origen de fondos
+            <select
+              name="formOrigenFondos"
+              [disabled]="editingClosedCashSession()"
+              [(ngModel)]="formOrigenFondos"
+            >
+              <option value="EXTERNO">Banco / Transferencia / Caja general (externo)</option>
+              <option value="CAJA_SESION" [disabled]="!openSession() && !editingClosedCashSession()">
+                Descontar de efectivo de caja abierta
+                @if (openSession(); as ses) {
+                  (Sesión #{{ ses.id }} - {{ ses.codigoCaja }})
+                } @else {
+                  (Sin sesión abierta)
+                }
+              </option>
+            </select>
+            @if (formOrigenFondos === 'CAJA_SESION' && !editingClosedCashSession()) {
+              <small class="hint">
+                Se registrará automáticamente un movimiento EGRESO en la sesión de caja abierta para cuadrar el Cierre Z.
+              </small>
+            }
+          </label>
+
+          <label class="span-2">
+            Observaciones (opcional)
+            <textarea name="formObservacion" maxlength="300" rows="2" [(ngModel)]="formObservacion"></textarea>
+          </label>
+
+          <div class="modal__foot span-2">
+            <button type="button" class="btn btn--secondary" [disabled]="saving()" (click)="closeForm()">
+              Cancelar
+            </button>
+            <button type="submit" class="btn btn--primary" [disabled]="saving()">
+              {{ saving() ? 'Guardando…' : (editingId() ? 'Guardar cambios' : 'Registrar gasto') }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (cancelTarget(); as target) {
+    <div class="modal-backdrop" (click)="closeCancel()">
+      <section class="modal modal--sm" role="dialog" aria-modal="true" aria-labelledby="cancel-gasto-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <h2 id="cancel-gasto-title">Anular gasto #{{ target.id }}</h2>
+            <p class="muted">{{ target.concepto }} · {{ target.monto | currency: 'COP':'symbol-narrow':'1.0-0' }}</p>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="closeCancel()">×</button>
+        </header>
+
+        @if (error()) {
+          <p class="alert alert--error" role="alert">{{ error() }}</p>
+        }
+
+        <p class="muted">
+          @if (target.origenFondos === 'CAJA_SESION') {
+            Al anular, el sistema registrará automáticamente un movimiento compensatorio de INGRESO en la sesión de caja #{{ target.cajaSesionId }}.
+          } @else {
+            El gasto quedará marcado como ANULADO y no sumará en los indicadores ni en la rentabilidad.
+          }
+        </p>
+
+        <form class="form-grid form-grid--1" (ngSubmit)="confirmCancel()">
+          <label>
+            Motivo de anulación *
+            <input name="cancelReason" maxlength="250" required placeholder="Ej. Error de digitación o duplicado" [(ngModel)]="cancelReason" />
+          </label>
+          <div class="modal__foot">
+            <button type="button" class="btn btn--secondary" [disabled]="saving()" (click)="closeCancel()">
+              Volver
+            </button>
+            <button type="submit" class="btn btn--danger" [disabled]="saving()">
+              {{ saving() ? 'Anulando…' : 'Confirmar anulación' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  }
+
+  @if (categoriesOpen()) {
+    <div class="modal-backdrop" (click)="closeCategories()">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="cat-gasto-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <h2 id="cat-gasto-title">Categorías de gasto</h2>
+            <p class="muted">Administra la clasificación operativa de egresos.</p>
+          </div>
+          <button type="button" class="icon-close" aria-label="Cerrar" (click)="closeCategories()">×</button>
+        </header>
+
+        @if (error()) {
+          <p class="alert alert--error" role="alert">{{ error() }}</p>
+        }
+
+        <form class="form-grid" (ngSubmit)="submitCategory()">
+          <label>
+            Código *
+            <input name="catCodigo" maxlength="30" required placeholder="Ej. VIGILANCIA" [(ngModel)]="catCodigo" />
+          </label>
+          <label>
+            Nombre *
+            <input name="catNombre" maxlength="120" required placeholder="Ej. Seguridad y vigilancia" [(ngModel)]="catNombre" />
+          </label>
+          <label class="span-2">
+            Descripción (opcional)
+            <input name="catDescripcion" maxlength="250" [(ngModel)]="catDescripcion" />
+          </label>
+          <label class="check-row span-2">
+            <input type="checkbox" name="catActivo" [(ngModel)]="catActivo" />
+            <span>Categoría activa</span>
+          </label>
+          <div class="modal__foot span-2">
+            @if (editingCategoryId()) {
+              <button type="button" class="btn btn--secondary" (click)="resetCategoryForm()">Cancelar edición</button>
+            }
+            <button type="submit" class="btn btn--primary" [disabled]="saving()">
+              {{ editingCategoryId() ? 'Actualizar categoría' : 'Agregar categoría' }}
+            </button>
+          </div>
+        </form>
+
+        <div class="table-wrap cat-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Estado</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (cat of categories(); track cat.id) {
+                <tr>
+                  <td class="mono">{{ cat.codigo }}</td>
+                  <td>
+                    <strong>{{ cat.nombre }}</strong>
+                    @if (cat.descripcion) {
+                      <div class="cell-meta">{{ cat.descripcion }}</div>
+                    }
+                  </td>
+                  <td>
+                    <span class="pill" [class.pill--ok]="cat.activo" [class.pill--danger]="!cat.activo">
+                      {{ cat.activo ? 'Activa' : 'Inactiva' }}
+                    </span>
+                  </td>
+                  <td class="row-actions">
+                    <button type="button" class="link-btn" (click)="editCategory(cat)">Editar</button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  }
+</section>

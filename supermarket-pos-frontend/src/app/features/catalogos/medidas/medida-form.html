@@ -1,14 +1,19 @@
 <form class="catalog-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-  <label>Descripción <span>*</span><input formControlName="descripcion" maxlength="100" autocomplete="off" />
+  <label>Descripción <span>*</span><input formControlName="descripcion" maxlength="100" autocomplete="off" placeholder="Ej. Kilogramo, Litro, Unidad" />
     @if (form.controls.descripcion.touched && (form.controls.descripcion.hasError('required') || form.controls.descripcion.hasError('pattern'))) { <small>La descripción es obligatoria.</small> }
     @if (form.controls.descripcion.touched && form.controls.descripcion.hasError('maxlength')) { <small>Máximo 100 caracteres.</small> }
   </label>
-  <label>Abreviatura <span>*</span><input formControlName="abreviatura" maxlength="20" autocomplete="off" />
+  <label>Abreviatura <span>*</span><input formControlName="abreviatura" maxlength="20" autocomplete="off" placeholder="Ej. KG, L, UND" />
     @if (form.controls.abreviatura.touched && (form.controls.abreviatura.hasError('required') || form.controls.abreviatura.hasError('pattern'))) { <small>La abreviatura es obligatoria.</small> }
     @if (form.controls.abreviatura.touched && form.controls.abreviatura.hasError('maxlength')) { <small>Máximo 20 caracteres.</small> }
   </label>
-  <label>Tipo de medida <span>*</span><input formControlName="tipoMedida" autocomplete="off" />
-    @if (form.controls.tipoMedida.touched && (form.controls.tipoMedida.hasError('required') || form.controls.tipoMedida.hasError('pattern'))) { <small>El tipo de medida es obligatorio.</small> }
+  <label>Tipo de medida <span>*</span>
+    <select formControlName="tipoMedida">
+      @for (option of tipoMedidaOptions; track option.value) {
+        <option [value]="option.value">{{ option.label }}</option>
+      }
+    </select>
+    @if (form.controls.tipoMedida.touched && form.controls.tipoMedida.hasError('required')) { <small>El tipo de medida es obligatorio.</small> }
   </label>
   <app-form-actions [processing]="processing" [disabled]="form.invalid" (submitted)="submit()" (cancelled)="cancelled.emit()" />
 </form>

@@ -105,4 +105,97 @@ describe('ProductoList', () => {
     const reloadReq = http.expectOne((r) => r.url === `${environment.apiUrl}/v1/productos`);
     reloadReq.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 });
   });
+
+  it('separates parent category and subcategory in table rows and cascading filters', () => {
+    const fixture = TestBed.createComponent(ProductoList);
+    fixture.detectChanges();
+
+    const emptyPage = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 100 };
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/marcas`).flush(emptyPage);
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/categorias`).flush({
+      ...emptyPage,
+      content: [
+        { id: 1, descripcion: 'Leche', categoriaPadreId: null, activo: true },
+        { id: 2, descripcion: 'Deslactosada', categoriaPadreId: 1, activo: true },
+        { id: 3, descripcion: 'Granos', categoriaPadreId: null, activo: true },
+      ],
+      totalElements: 3,
+      totalPages: 1,
+    });
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/medidas`).flush(emptyPage);
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/impuestos`).flush(emptyPage);
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/agrupaciones`).flush(emptyPage);
+
+    http.expectOne((r) => r.url === `${environment.apiUrl}/v1/productos`).flush({
+      content: [
+        {
+          id: 1,
+          sku: '7702177022245',
+          descripcion: 'LECHE ENTERA ALQUERIA',
+          nombreFactura: null,
+          marcaId: 1,
+          categoriaId: 2,
+          agrupacionId: 1,
+          medidaInventarioId: 1,
+          permiteFraccion: false,
+          controlaVencimiento: false,
+          gramosAzucar: null,
+          activo: true,
+          precioVenta: 5000,
+          codigosBarras: [],
+          presentaciones: [],
+          impuestos: [],
+        },
+        {
+          id: 2,
+          sku: 'SKU-ARROZ',
+          descripcion: 'Arroz Diana',
+          nombreFactura: null,
+          marcaId: null,
+          categoriaId: 3,
+          agrupacionId: null,
+          medidaInventarioId: 1,
+          permiteFraccion: false,
+          controlaVencimiento: false,
+          gramosAzucar: null,
+          activo: true,
+          precioVenta: 4200,
+          codigosBarras: [],
+          presentaciones: [],
+          impuestos: [],
+        },
+      ],
+      totalElements: 2,
+      totalPages: 1,
+      number: 0,
+      size: 10,
+    });
+
+    const component = fixture.componentInstance as unknown as {
+      rootCategories(): Array<{ id: number; descripcion: string }>;
+      availableSubcategories(): Array<{ id: number; descripcion: string }>;
+      onCategoryFilterChange(id: number | null): void;
+      onSubcategoryFilterChange(id: number | null): void;
+      tableRows(): Array<{ id: number; categoriaNombre: string; subcategoriaNombre: string }>;
+    };
+
+    expect(component.rootCategories().map((c) => c.descripcion)).toEqual(['Leche', 'Granos']);
+    expect(component.tableRows()[0].categoriaNombre).toBe('Leche');
+    expect(component.tableRows()[0].subcategoriaNombre).toBe('Deslactosada');
+    expect(component.tableRows()[1].categoriaNombre).toBe('Granos');
+    expect(component.tableRows()[1].subcategoriaNombre).toBe('—');
+
+    component.onCategoryFilterChange(1);
+    expect(component.availableSubcategories().map((s) => s.descripcion)).toEqual(['Deslactosada']);
+    const parentFilterReq = http.expectOne(
+      (r) => r.url === `${environment.apiUrl}/v1/productos` && r.params.get('categoriaId') === '1',
+    );
+    parentFilterReq.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 });
+
+    component.onSubcategoryFilterChange(2);
+    const subFilterReq = http.expectOne(
+      (r) => r.url === `${environment.apiUrl}/v1/productos` && r.params.get('categoriaId') === '2',
+    );
+    subFilterReq.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 });
+  });
 });

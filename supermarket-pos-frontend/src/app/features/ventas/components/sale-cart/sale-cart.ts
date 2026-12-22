@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CartLine } from '../../models/pos.models';
+import { estimateCartLine } from '../../utils/tax-estimate';
 
 @Component({
   selector: 'app-sale-cart',
@@ -80,12 +81,10 @@ export class SaleCart {
     return Math.max(0, Number(line.product.precioVenta || 0) * line.quantity);
   }
   protected estimate(line: CartLine): number {
-    return Math.max(0, this.gross(line) - Math.max(0, Number(line.discount || 0)) + this.taxTotal(line));
+    return estimateCartLine(line).lineTotal;
   }
   protected taxTotal(line: CartLine): number {
-    return (line.product.impuestos ?? [])
-      .filter((tax) => tax.activo)
-      .reduce((total, tax) => total + Number(tax.valorEspecifico || 0) * line.quantity, 0);
+    return estimateCartLine(line).taxTotal;
   }
   protected money(value: number | string | null): string {
     return new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(Number(value || 0));

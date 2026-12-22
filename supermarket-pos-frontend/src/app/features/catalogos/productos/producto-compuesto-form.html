@@ -1,0 +1,267 @@
+<form class="compound-form" (ngSubmit)="submit()">
+  @if (validationError()) {
+    <p class="form-error" role="alert">{{ validationError() }}</p>
+  }
+  @if (stockError()) {
+    <p class="form-error" role="alert">{{ stockError() }}</p>
+  }
+
+  <fieldset class="section">
+    <legend>1. Bodega y componentes desde el inventario</legend>
+    <div class="grid">
+      <label>
+        Sucursal
+        <select name="branchId" [ngModel]="selectedBranchId()" (ngModelChange)="onBranchChange($event)">
+          <option [ngValue]="null">Selecciona sucursal</option>
+          @for (branch of branches(); track branch.id) {
+            <option [ngValue]="branch.id">{{ branch.codigo }} · {{ branch.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Bodega de armado <span>*</span>
+        <select name="warehouseId" [ngModel]="selectedWarehouseId()" (ngModelChange)="onWarehouseChange($event)">
+          <option [ngValue]="null">Selecciona bodega</option>
+          @for (wh of warehouses(); track wh.id) {
+            <option [ngValue]="wh.id">{{ wh.codigo }} · {{ wh.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label class="span-2">
+        Buscar producto disponible en bodega
+        <input
+          type="search"
+          name="componentSearch"
+          placeholder="Escribe SKU o nombre (ej. vino, galletas)…"
+          [ngModel]="componentSearch()"
+          (ngModelChange)="componentSearch.set($event)"
+        />
+      </label>
+    </div>
+
+    @if (loadingStock()) {
+      <p class="hint">Consultando stock libre en la bodega…</p>
+    } @else if (availableStockCandidates().length) {
+      <div class="candidate-list" role="region" aria-label="Productos disponibles para agregar">
+        @for (item of availableStockCandidates().slice(0, 8); track item.productoId) {
+          <div class="candidate-row">
+            <div>
+              <strong>{{ item.sku }} · {{ item.descripcion }}</strong>
+              <small>Disponible libre: {{ qty(item.disponible) }} · Costo prom.: {{ money(+item.costoPromedio) }}</small>
+            </div>
+            <button class="btn-add" type="button" (click)="addComponent(item)">+ Agregar</button>
+          </div>
+        }
+        @if (availableStockCandidates().length > 8) {
+          <p class="hint">Mostrando 8 de {{ availableStockCandidates().length }} productos con stock. Refina tu búsqueda para ver más.</p>
+        }
+      </div>
+    } @else if (selectedWarehouseId()) {
+      <p class="hint">No hay más productos simples con stock disponible que coincidan con la búsqueda.</p>
+    }
+
+    @if (selectedComponents().length) {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>Componente</th>
+              <th class="num">Disponible libre</th>
+              <th class="num">Cant. por compuesto</th>
+              <th class="num">Máx. armable</th>
+              <th class="num">Costo ref.</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of selectedComponents(); track row.productoHijoId) {
+              <tr>
+                <td class="mono">{{ row.sku }}</td>
+                <td><strong>{{ row.descripcion }}</strong></td>
+                <td class="num">{{ qty(row.disponible) }}</td>
+                <td class="num">
+                  <input
+                    class="qty-input"
+                    type="number"
+                    [name]="'comp-qty-' + row.productoHijoId"
+                    [min]="row.permiteFraccion ? 0.001 : 1"
+                    [step]="row.permiteFraccion ? '0.001' : '1'"
+                    [ngModel]="row.cantidad"
+                    (ngModelChange)="updateComponentQuantity(row.productoHijoId, $event)"
+                    aria-label="Cantidad por compuesto"
+                  />
+                </td>
+                <td class="num"><strong>{{ maxForRow(row) }}</strong></td>
+                <td class="num">{{ money(row.cantidad * row.costoPromedio) }}</td>
+                <td class="num">
+                  <button class="btn-del" type="button" aria-label="Quitar componente" (click)="removeComponent(row.productoHijoId)">×</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="summary-banner">
+        <div>
+          <span>Máximo armable hoy</span>
+          <strong>{{ maximoArmable() }} unidades</strong>
+        </div>
+        <div>
+          <span>Costo referencial unitario</span>
+          <strong>{{ money(costoReferenciaUnitario()) }}</strong>
+        </div>
+        <label>
+          Cantidad inicial a armar <span>*</span>
+          <input
+            type="number"
+            name="cantidadInicial"
+            min="0"
+            [max]="maximoArmable()"
+            step="1"
+            [(ngModel)]="cantidadInicial"
+            required
+          />
+        </label>
+      </div>
+      <p class="info-note">
+        Al guardar se reservarán las unidades requeridas de cada componente (no podrán venderse sueltas). La receta del producto compuesto es inmutable; después podrás armar más o liberar unidades desde <strong>Inventario</strong>.
+      </p>
+    }
+  </fieldset>
+
+  <fieldset class="section">
+    <legend>2. Datos del producto compuesto</legend>
+    <div class="grid">
+      <label>
+        SKU compuesto <span>*</span>
+        <input name="sku" maxlength="60" [(ngModel)]="sku" placeholder="Ej. 1017" required />
+      </label>
+      <label class="span-2">
+        Descripción <span>*</span>
+        <input name="descripcion" maxlength="180" [(ngModel)]="descripcion" placeholder="Ej. Ancheta navideña 1" required />
+      </label>
+      <label>
+        Nombre en factura
+        <input name="nombreFactura" maxlength="180" [(ngModel)]="nombreFactura" placeholder="Opcional" />
+      </label>
+      <label>
+        Precio de venta (COP)
+        <input name="precioVenta" type="number" min="0" step="0.01" [(ngModel)]="precioVenta" placeholder="0.00" />
+      </label>
+      <label>
+        Código de barras (opcional)
+        <input name="barcodePrincipal" maxlength="50" [(ngModel)]="barcodePrincipal" placeholder="Opcional" />
+      </label>
+      <label>
+        Medida inventario <span>*</span>
+        <select name="medidaInventarioId" [(ngModel)]="medidaInventarioId" required>
+          <option [ngValue]="null">Selecciona medida</option>
+          @for (medida of medidas; track medida.id) {
+            <option [ngValue]="medida.id">{{ medida.descripcion }} ({{ medida.abreviatura }})</option>
+          }
+        </select>
+      </label>
+      <label>
+        Categoría
+        <select name="categoriaPadreId" [ngModel]="categoriaPadreId" (ngModelChange)="onParentCategoryChange($event)">
+          <option [ngValue]="null">Sin categoría</option>
+          @for (cat of rootCategories; track cat.id) {
+            <option [ngValue]="cat.id">{{ cat.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Subcategoría
+        <select name="subcategoriaId" [(ngModel)]="subcategoriaId" [disabled]="!availableSubcategories.length">
+          <option [ngValue]="null">{{ availableSubcategories.length ? 'Sin subcategoría' : 'No aplica' }}</option>
+          @for (sub of availableSubcategories; track sub.id) {
+            <option [ngValue]="sub.id">{{ sub.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Marca
+        <select name="marcaId" [(ngModel)]="marcaId">
+          <option [ngValue]="null">Sin marca</option>
+          @for (marca of marcas; track marca.id) {
+            <option [ngValue]="marca.id">{{ marca.descripcion }}</option>
+          }
+        </select>
+      </label>
+      <label class="span-2">
+        Observación del armado inicial
+        <input name="observacionArmado" maxlength="250" [(ngModel)]="observacionArmado" placeholder="Ej. Campaña navideña 2026" />
+      </label>
+    </div>
+
+    <app-price-margin-assistant
+      [cost]="costoReferenciaUnitario() > 0 ? costoReferenciaUnitario() : null"
+      [sellingPrice]="precioVenta"
+      [taxes]="marginTaxes"
+      costLabel="Costo ref. componentes (sin IVA)"
+      (applyPrice)="onApplySuggestedPrice($event)"
+    />
+  </fieldset>
+
+  <fieldset class="section">
+    <div class="section__head">
+      <legend>3. Impuestos del producto compuesto</legend>
+      <button class="btn-add" type="button" (click)="addTax()" [disabled]="!impuestos.length">+ Agregar impuesto</button>
+    </div>
+    @if (!taxes().length) {
+      <p class="hint">Sin impuestos asociados (exento). Puedes agregar IVA u otros impuestos que apliquen al combo.</p>
+    } @else {
+      @for (row of taxes(); track row.uid) {
+        <div class="tax-row">
+          <select [name]="'ctx-id-' + row.uid" [(ngModel)]="row.impuestoId" (ngModelChange)="onTaxChanged(row)" aria-label="Impuesto">
+            @for (imp of impuestos; track imp.id) {
+              <option [ngValue]="imp.id">{{ imp.codigo }} · {{ imp.descripcion }} ({{ imp.tipo === 'PORCENTAJE' ? imp.porcentaje + '%' : '$' + imp.porcentaje }})</option>
+            }
+          </select>
+          @if (isFixedTaxRow(row)) {
+            <input
+              [name]="'ctx-val-' + row.uid"
+              type="number"
+              min="0"
+              step="0.01"
+              [(ngModel)]="row.valorEspecifico"
+              placeholder="Valor fijo x unidad"
+              aria-label="Valor fijo por unidad"
+            />
+          } @else {
+            <input
+              class="tax-computed"
+              [name]="'ctx-calc-' + row.uid"
+              type="text"
+              [value]="computedTaxDisplay(row)"
+              readonly
+              aria-label="Valor calculado del impuesto"
+              title="Calculado automáticamente a partir del precio de venta"
+            />
+          }
+          <label class="check"><input type="checkbox" [name]="'ctx-inc-' + row.uid" [(ngModel)]="row.incluidoEnPrecio" /> Incluido en precio</label>
+          <button class="btn-del" type="button" aria-label="Quitar impuesto" (click)="removeTax(row.uid)">×</button>
+        </div>
+      }
+      <p class="hint">El valor del impuesto se calcula automáticamente a partir del precio de venta ingresado.</p>
+    }
+  </fieldset>
+
+  @if (validationError()) {
+    <p class="form-error" role="alert">{{ validationError() }}</p>
+  } @else if (missingRequirements.length) {
+    <p class="form-missing" role="status">
+      <strong>Falta para poder crear:</strong> {{ missingRequirements.join(' · ') }}
+    </p>
+  }
+
+  <app-form-actions
+    saveLabel="Crear y armar compuesto"
+    [processing]="processing"
+    [disabled]="!canSubmit"
+    (submitted)="submit()"
+    (cancelled)="cancelled.emit()"
+  />
+</form>

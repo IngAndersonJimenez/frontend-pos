@@ -193,27 +193,179 @@
         }
       </section>
 
-      <section class="dashboard-panel quick-links" aria-labelledby="quick-links-title">
+      <section class="dashboard-panel" aria-labelledby="restock-title">
         <div class="dashboard-panel__heading">
           <div>
-            <h3 id="quick-links-title">Accesos rápidos</h3>
-            <p>Módulos habilitados para tu cuenta</p>
+            <h3 id="restock-title">Productos por reponer</h3>
+            <p>Stock crítico o agotado priorizado por rotación ({{ res.diasPeriodo }}d).</p>
+          </div>
+          <div class="panel-actions">
+            @if (hasPermission('/inventario')) {
+              <a routerLink="/inventario" class="inline-link">Inventario</a>
+            }
+            @if (hasPermission('/compras')) {
+              <a routerLink="/compras" class="inline-link">Compras →</a>
+            }
           </div>
         </div>
 
-        <nav class="quick-links__list" aria-label="Acceso a módulos">
-          @for (link of quickLinks(); track link.path) {
-            <a [routerLink]="link.path" class="quick-link">
-              <span>
-                <strong>{{ link.label }}</strong>
-                <small>{{ link.hint }}</small>
-              </span>
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M5 12h14 M13 6l6 6-6 6" />
-              </svg>
-            </a>
+        @if (restockItems().length) {
+          <div class="top-table-wrap">
+            <table class="top-table restock-table">
+              <thead>
+                <tr>
+                  <th>Producto</th>
+                  <th class="num">Stock / Mín.</th>
+                  <th class="num">Sugerido</th>
+                  <th class="num">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of restockItems(); track item.productoId + '-' + item.bodegaId) {
+                  <tr>
+                    <td>
+                      <strong class="product-name">{{ item.descripcion }}</strong>
+                      <div class="product-meta">
+                        <span class="mono">{{ item.sku }}</span>
+                        @if (item.unidadesVendidasPeriodo > 0) {
+                          <span class="restock-velocity">
+                            · {{ item.unidadesVendidasPeriodo | number: '1.0-1' }} vend.
+                          </span>
+                        }
+                      </div>
+                    </td>
+                    <td class="num">
+                      <strong>{{ item.stockActual | number: '1.0-2' }}</strong>
+                      <span class="muted">
+                        / {{ item.stockMinimo > 0 ? (item.stockMinimo | number: '1.0-2') : '—' }}
+                      </span>
+                    </td>
+                    <td class="num">
+                      @if (item.sugeridoReponer > 0) {
+                        <strong class="restock-suggested">+{{ item.sugeridoReponer | number: '1.0-0' }}</strong>
+                      } @else {
+                        <span class="muted">—</span>
+                      }
+                    </td>
+                    <td class="num">
+                      <span
+                        class="status-pill"
+                        [class.status-pill--danger]="item.estado === 'AGOTADO'"
+                        [class.status-pill--warn]="item.estado === 'BAJO'"
+                      >
+                        {{ item.estado === 'AGOTADO' ? 'Agotado' : 'Bajo' }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="empty-inline">Todos los productos activos se encuentran por encima de su stock mínimo.</p>
+        }
+      </section>
+    </div>
+
+    <div class="dashboard__insights-grid">
+      <section class="dashboard-panel" aria-labelledby="categories-chart-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="categories-chart-title">Ventas por categoría</h3>
+            <p>Participación por categoría principal en los últimos {{ res.diasPeriodo }} días.</p>
+          </div>
+          <span class="dashboard-panel__period">Top {{ categorySales().length || 8 }}</span>
+        </div>
+
+        @if (hasCategorySales()) {
+          <div echarts class="echart-box" [options]="categoryChartOptions()" [initOpts]="chartInitOpts"></div>
+        } @else {
+          <div class="chart-empty" role="status">
+            <p class="chart-empty__title">Sin ventas por categoría en este periodo</p>
+            <p>Cuando existan ventas pagadas verás la distribución por sección aquí.</p>
+          </div>
+        }
+      </section>
+
+      <section class="dashboard-panel" aria-labelledby="profitability-title">
+        <div class="dashboard-panel__heading">
+          <div>
+            <h3 id="profitability-title">Rentabilidad y Ventas vs Compras</h3>
+            <p>Margen bruto estimado sobre ventas netas y compras contabilizadas.</p>
+          </div>
+          <span class="dashboard-panel__period">{{ res.diasPeriodo }}d</span>
+        </div>
+
+        @if (profitability(); as rent) {
+          @if (hasProfitabilityData()) {
+            <div class="finance-strip finance-strip--4">
+              <div class="finance-metric">
+                <span class="finance-metric__label">Utilidad bruta est.</span>
+                <strong
+                  class="finance-metric__value"
+                  [class.finance-metric__value--pos]="rent.utilidadBrutaEstimada >= 0"
+                  [class.finance-metric__value--neg]="rent.utilidadBrutaEstimada < 0"
+                >
+                  {{ rent.utilidadBrutaEstimada | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                </strong>
+                <span
+                  class="status-pill"
+                  [class.status-pill--ok]="rent.margenBrutoPorcentaje >= 0"
+                  [class.status-pill--danger]="rent.margenBrutoPorcentaje < 0"
+                >
+                  {{ rent.margenBrutoPorcentaje | number: '1.1-1' }}% margen
+                </span>
+              </div>
+
+              <div class="finance-metric">
+                <span class="finance-metric__label">Gastos operativos</span>
+                <strong class="finance-metric__value finance-metric__value--warn">
+                  {{ rent.gastosPeriodo | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                </strong>
+                <small class="muted">{{ rent.gastosCantidad }} gasto(s)</small>
+              </div>
+
+              <div class="finance-metric">
+                <span class="finance-metric__label">Utilidad neta op.</span>
+                <strong
+                  class="finance-metric__value"
+                  [class.finance-metric__value--pos]="rent.utilidadNetaOperativaEstimada >= 0"
+                  [class.finance-metric__value--neg]="rent.utilidadNetaOperativaEstimada < 0"
+                >
+                  {{ rent.utilidadNetaOperativaEstimada | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                </strong>
+                <small class="muted">Bruta − Gastos</small>
+              </div>
+
+              <div class="finance-metric">
+                <span class="finance-metric__label">Compras del periodo</span>
+                <strong class="finance-metric__value">
+                  {{ rent.comprasTotal | currency: 'COP':'symbol-narrow':'1.0-0' }}
+                </strong>
+                <small class="muted">{{ rent.comprasCantidad }} factura(s)</small>
+              </div>
+            </div>
+
+            <div
+              echarts
+              class="echart-box echart-box--compact"
+              [options]="profitabilityChartOptions()"
+              [initOpts]="chartInitOpts"
+            ></div>
+
+            @if (rent.ventasNetas > 0) {
+              <p class="finance-footnote">
+                Calculado sobre ventas netas sin impuestos · Cobertura de costo promedio:
+                <strong>{{ rent.coberturaCostoPorcentaje | number: '1.0-1' }}%</strong>.
+              </p>
+            }
+          } @else {
+            <div class="chart-empty" role="status">
+              <p class="chart-empty__title">Sin movimientos de venta ni compra</p>
+              <p>Registra ventas o facturas de compra para ver la rentabilidad del periodo.</p>
+            </div>
           }
-        </nav>
+        }
       </section>
     </div>
   } @else if (loading()) {

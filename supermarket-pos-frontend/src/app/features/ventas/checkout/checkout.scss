@@ -34,7 +34,7 @@ kbd { padding: .1rem .35rem; border: 1px solid #d4e1d9; border-radius: .3rem; ba
 .receipt-card__totals span, .quote-summary span { color: var(--m); font-size: .7rem; }
 .receipt-card__totals strong, .quote-summary strong { color: #173e2d; font-size: .86rem; overflow-wrap: anywhere; }
 .receipt-card__grand strong, .quote-summary__total strong { color: var(--g); font-size: 1.02rem; }
-.checkout-dock { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: auto minmax(5rem, .5fr) minmax(9rem, auto) minmax(12rem, 1fr) minmax(8rem, auto) minmax(10rem, auto); align-items: center; gap: 1rem; margin: 1rem -1rem 0; padding: .8rem 1rem; border-top: 1px solid #d9e7df; border-radius: 1rem 1rem 0 0; background: #fff; box-shadow: 0 -8px 25px rgb(24 62 43 / 10%); }
+.checkout-dock { position: sticky; z-index: 5; bottom: 0; display: grid; grid-template-columns: auto minmax(5rem, .5fr) minmax(11rem, 1fr) minmax(11rem, auto) minmax(8rem, auto) minmax(10rem, auto); align-items: center; gap: 1rem; margin: 1rem -1rem 0; padding: .8rem 1rem; border-top: 1px solid #d9e7df; border-radius: 1rem 1rem 0 0; background: #fff; box-shadow: 0 -8px 25px rgb(24 62 43 / 10%); }
 .clear-button, .checkout-button, .modal-button { min-height: 2.5rem; padding: .5rem .85rem; border-radius: .65rem; font-weight: 700; }
 .clear-button { background: #fff0ed; color: #b93830; }
 .checkout-button, .modal-button--primary { background: var(--g); color: #fff; }
@@ -61,8 +61,8 @@ kbd { padding: .1rem .35rem; border: 1px solid #d4e1d9; border-radius: .3rem; ba
 .payment-row__actions { display: flex; align-items: center; gap: .3rem; }
 .link-action { padding: .35rem .5rem; border: 1px solid #b9dac8; border-radius: .45rem; background: #edf9f1; color: var(--gd); font-size: .7rem; font-weight: 700; }
 .remove-payment { width: 1.85rem; height: 1.85rem; border-radius: .45rem; background: #fff1ef; color: #b93830; font-size: 1.1rem; }
-.cash-calc { padding: .65rem .8rem; border: 1px solid var(--ln); border-radius: .65rem; background: #fbfdfb; }
-.cash-calc label, .cash-calc__change { display: flex; align-items: center; gap: .5rem; font-size: .8rem; font-weight: 600; }
+.cash-calc { padding: .65rem .8rem; border: 1px solid var(--ln); border-radius: .65rem; background: #fbfdfb; flex-wrap: wrap; }
+.cash-calc label, .cash-calc__change, .cash-calc__round { display: flex; align-items: center; gap: .5rem; font-size: .8rem; font-weight: 600; }
 .cash-calc input { width: 9rem; font-weight: 700; }
 .cash-calc__change strong { color: var(--g); font-size: 1rem; }
 .payment-balance { padding: .55rem .75rem; border-radius: .6rem; background: #fff8e7; color: #84631a; font-size: .76rem; font-weight: 600; }

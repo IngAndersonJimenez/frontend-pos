@@ -75,7 +75,7 @@ describe('Dashboard', () => {
     window.sessionStorage.clear();
   });
 
-  it('loads real KPIs, filters quick links by permissions, and reloads when switching period', () => {
+  it('loads real KPIs, renders critical restock products with permission-gated actions, and reloads when switching period', () => {
     const fixture = TestBed.createComponent(Dashboard);
     fixture.detectChanges();
 
@@ -107,15 +107,72 @@ describe('Dashboard', () => {
       topProductos: [
         { productoId: 1, sku: '7701', descripcion: 'Leche Entera', cantidad: 15, total: 90000 },
       ],
+      productosPorReponer: [
+        {
+          productoId: 2,
+          sku: '7702',
+          descripcion: 'Arroz Diana 500g',
+          bodegaId: 1,
+          bodegaNombre: 'Bodega Principal',
+          stockActual: 0,
+          stockMinimo: 10,
+          sugeridoReponer: 25,
+          unidadesVendidasPeriodo: 18,
+          estado: 'AGOTADO',
+        },
+        {
+          productoId: 3,
+          sku: '7703',
+          descripcion: 'Aceite Gourmet 1L',
+          bodegaId: 1,
+          bodegaNombre: 'Bodega Principal',
+          stockActual: 3,
+          stockMinimo: 8,
+          sugeridoReponer: 5,
+          unidadesVendidasPeriodo: 6,
+          estado: 'BAJO',
+        },
+      ],
+      ventasPorCategoria: [
+        { categoriaId: 10, categoria: 'Lácteos y Huevos', unidades: 42, total: 360000, porcentaje: 58.1 },
+        { categoriaId: 11, categoria: 'Abarrotes', unidades: 30, total: 260000, porcentaje: 41.9 },
+      ],
+      rentabilidadPeriodo: {
+        ventasTotales: 620000,
+        ventasNetas: 540000,
+        costoEstimadoVentas: 378000,
+        utilidadBrutaEstimada: 162000,
+        margenBrutoPorcentaje: 30,
+        coberturaCostoPorcentaje: 94.5,
+        comprasTotal: 410000,
+        comprasCantidad: 5,
+        balanceComercial: 210000,
+        gastosPeriodo: 62000,
+        gastosCantidad: 3,
+        utilidadNetaOperativaEstimada: 100000,
+      },
     });
     fixture.detectChanges();
 
     const html = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(html).toContain('Leche Entera');
-    expect(html).toContain('Caja registradora (Ventas)');
-    expect(html).toContain('Cuentas por pagar');
-    // User does NOT have /inventario or /productos permission, so they must not appear in quick links
-    expect(html).not.toContain('Catálogo, precios e impuestos');
+    expect(html).toContain('Productos por reponer');
+    expect(html).toContain('Arroz Diana 500g');
+    expect(html).toContain('Agotado');
+    expect(html).toContain('+25');
+    expect(html).toContain('Aceite Gourmet 1L');
+    expect(html).toContain('Bajo');
+    expect(html).toContain('Compras →');
+    expect(html).toContain('Ventas por categoría');
+    expect(html).toContain('Rentabilidad y Ventas vs Compras');
+    expect(html).toContain('30.0% margen');
+    expect(html).toContain('3 gasto(s)');
+    expect(html).toContain('Utilidad neta op.');
+    expect(html).toContain('5 factura(s)');
+    expect(html).toContain('94.5%');
+    // User does NOT have /inventario permission, so Inventario link must not appear
+    expect(html).not.toContain('Accesos rápidos');
+    expect(html).not.toContain('Referencias sin stock');
 
     // Switch to 30 days
     const cmp = fixture.componentInstance as unknown as { selectPeriod: (d: 7 | 14 | 30) => void };
@@ -141,6 +198,28 @@ describe('Dashboard', () => {
       serieVentas: [],
       ventasPorMedioPago: [],
       topProductos: [],
+      productosPorReponer: [],
+      ventasPorCategoria: [],
+      rentabilidadPeriodo: {
+        ventasTotales: 0,
+        ventasNetas: 0,
+        costoEstimadoVentas: 0,
+        utilidadBrutaEstimada: 0,
+        margenBrutoPorcentaje: 0,
+        coberturaCostoPorcentaje: 0,
+        comprasTotal: 0,
+        comprasCantidad: 0,
+        balanceComercial: 0,
+        gastosPeriodo: 0,
+        gastosCantidad: 0,
+        utilidadNetaOperativaEstimada: 0,
+      },
     });
+    fixture.detectChanges();
+
+    const emptyHtml = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(emptyHtml).toContain('Todos los productos activos se encuentran por encima de su stock mínimo.');
+    expect(emptyHtml).toContain('Sin ventas por categoría en este periodo');
+    expect(emptyHtml).toContain('Sin movimientos de venta ni compra');
   });
 });

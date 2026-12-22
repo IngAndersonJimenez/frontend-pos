@@ -84,6 +84,12 @@ export const navigationSections: NavigationSection[] = [
           'M3 6h18v12H3z M3 10h18 M7 14h5 M15 14h2',
       },
       {
+        label: 'Gastos',
+        path: '/gastos',
+        iconPath:
+          'M12 2v20 M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',
+      },
+      {
         label: 'Inventario',
         path: '/inventario',
         iconPath:

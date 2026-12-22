@@ -5,8 +5,11 @@ import { environment } from '../../../environments/environment';
 import { PageResult } from '../../shared/ui/admin-ui.models';
 import {
   AjusteInventarioRequest,
+  DisponibilidadCompuesto,
+  EnsambleCompuesto,
   LoteInventario,
   MovimientoInventario,
+  OperacionCompuestoRequest,
   StockItem,
 } from './inventario.model';
 
@@ -69,5 +72,32 @@ export class InventarioApi {
 
   ajustar(request: AjusteInventarioRequest): Observable<StockItem> {
     return this.http.post<StockItem>(`${this.endpoint}/ajustes`, request);
+  }
+
+  disponibilidadCompuesto(productoId: number, bodegaId: number): Observable<DisponibilidadCompuesto> {
+    return this.http.get<DisponibilidadCompuesto>(
+      `${this.endpoint}/compuestos/${productoId}/bodegas/${bodegaId}/disponibilidad`,
+    );
+  }
+
+  armarCompuesto(productoId: number, request: OperacionCompuestoRequest): Observable<EnsambleCompuesto> {
+    return this.http.post<EnsambleCompuesto>(`${this.endpoint}/compuestos/${productoId}/armar`, request);
+  }
+
+  descomponerCompuesto(productoId: number, request: OperacionCompuestoRequest): Observable<EnsambleCompuesto> {
+    return this.http.post<EnsambleCompuesto>(`${this.endpoint}/compuestos/${productoId}/descomponer`, request);
+  }
+
+  historialEnsambles(
+    productoId: number,
+    bodegaId: number,
+    page = 0,
+    size = 15,
+  ): Observable<PageResult<EnsambleCompuesto>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PageResult<EnsambleCompuesto>>(
+      `${this.endpoint}/compuestos/${productoId}/bodegas/${bodegaId}/ensambles`,
+      { params },
+    );
   }
 }

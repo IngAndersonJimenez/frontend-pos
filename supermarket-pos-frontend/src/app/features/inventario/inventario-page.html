@@ -137,6 +137,7 @@
                   <th>SKU</th>
                   <th>Producto</th>
                   <th class="num">Disponible</th>
+                  <th class="num">Reservado</th>
                   <th class="num">Costo promedio</th>
                   <th class="num">Valorización</th>
                   <th>Actualizado</th>
@@ -149,6 +150,9 @@
                     <td class="mono">{{ item.sku || '#' + item.productoId }}</td>
                     <td>
                       <strong>{{ item.descripcion || 'Producto #' + item.productoId }}</strong>
+                      @if (item.esCompuesto) {
+                        <span class="pill pill--warn">Compuesto</span>
+                      }
                       @if (item.controlaVencimiento) {
                         <span class="pill pill--info">Lote/Venc.</span>
                       }
@@ -158,11 +162,22 @@
                         {{ qty(item.disponible) }}
                       </span>
                     </td>
+                    <td class="num">
+                      @if (+(item.reservado || 0) > 0) {
+                        <span class="pill pill--warn">{{ qty(item.reservado) }}</span>
+                      } @else {
+                        <span class="mono">0</span>
+                      }
+                    </td>
                     <td class="num">{{ money(item.costoPromedio) }}</td>
-                    <td class="num">{{ money(+item.disponible * +item.costoPromedio) }}</td>
+                    <td class="num">{{ money((+item.disponible + +(item.reservado || 0)) * +item.costoPromedio) }}</td>
                     <td>{{ item.actualizadoEn ? (item.actualizadoEn | date: 'short') : '—' }}</td>
                     <td class="row-actions">
-                      <button class="link-btn" type="button" (click)="openAdjustModal(item)">Ajustar</button>
+                      @if (item.esCompuesto) {
+                        <button class="link-btn" type="button" (click)="openCompoundModal(item, 'ARMAR')">Armar / Liberar</button>
+                      } @else {
+                        <button class="link-btn" type="button" (click)="openAdjustModal(item)">Ajustar</button>
+                      }
                       <button class="link-btn" type="button" (click)="openKardexFor(item)">Kardex</button>
                     </td>
                   </tr>
@@ -288,6 +303,7 @@
                   <th>Estado</th>
                   <th class="num">Inicial</th>
                   <th class="num">Disponible</th>
+                  <th class="num">Reservado</th>
                   <th class="num">Costo unit.</th>
                 </tr>
               </thead>
@@ -309,6 +325,13 @@
                     </td>
                     <td class="num">{{ qty(lot.cantidadInicial) }}</td>
                     <td class="num"><strong>{{ qty(lot.cantidadDisponible) }}</strong></td>
+                    <td class="num">
+                      @if (+(lot.cantidadReservada || 0) > 0) {
+                        <span class="pill pill--warn">{{ qty(lot.cantidadReservada) }}</span>
+                      } @else {
+                        <span class="mono">0</span>
+                      }
+                    </td>
                     <td class="num">{{ money(lot.costoUnitario) }}</td>
                   </tr>
                 }
@@ -438,6 +461,122 @@
             </button>
           </footer>
         </form>
+      </section>
+    </div>
+  }
+
+  @if (compoundModalOpen()) {
+    <div class="modal-backdrop" role="presentation" (click)="closeCompoundModal()">
+      <section class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="compound-title" (click)="$event.stopPropagation()">
+        <header class="modal__head">
+          <div>
+            <p class="eyebrow">Gestión de producto compuesto</p>
+            <h2 id="compound-title">
+              {{ compoundAvailability()?.sku || '' }} {{ compoundAvailability()?.descripcion || 'Armar / Liberar compuesto' }}
+            </h2>
+          </div>
+          <button class="modal__close" type="button" aria-label="Cerrar" [disabled]="compoundSaving()" (click)="closeCompoundModal()">×</button>
+        </header>
+
+        <div class="modal__body">
+          @if (compoundLoading()) {
+            <p class="empty">Consultando disponibilidad de componentes…</p>
+          } @else if (compoundAvailability(); as info) {
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <span>Unidades armadas</span>
+                <strong>{{ qty(info.unidadesArmadas) }}</strong>
+              </article>
+              <article class="kpi-card">
+                <span>Máx. adicional armable</span>
+                <strong>{{ qty(info.maximoAdicionalArmable) }}</strong>
+              </article>
+              <article class="kpi-card">
+                <span>Costo ref. unitario</span>
+                <strong>{{ money(info.costoReferenciaUnitario) }}</strong>
+              </article>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Componente</th>
+                    <th class="num">x Und.</th>
+                    <th class="num">Libre</th>
+                    <th class="num">Reservado</th>
+                    <th class="num">Máx. armable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of info.componentes; track c.productoHijoId) {
+                    <tr>
+                      <td class="mono">{{ c.sku }}</td>
+                      <td>{{ c.descripcion }}</td>
+                      <td class="num">{{ qty(c.cantidadPorUnidad) }}</td>
+                      <td class="num">{{ qty(c.disponibleLibre) }}</td>
+                      <td class="num">{{ qty(c.reservado) }}</td>
+                      <td class="num"><strong>{{ qty(c.maximoArmablePorComponente) }}</strong></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+
+            <form class="compound-op-form" (ngSubmit)="submitCompoundOperation()">
+              <div class="switch-row" role="group" aria-label="Operación de compuesto">
+                <button type="button" [class.active]="compoundMode === 'ARMAR'" (click)="compoundMode = 'ARMAR'">
+                  Armar más (+)
+                </button>
+                <button type="button" [class.active]="compoundMode === 'DESCOMPONER'" (click)="compoundMode = 'DESCOMPONER'">
+                  Liberar / Descomponer (−)
+                </button>
+              </div>
+
+              <div class="form-row">
+                <label>
+                  Cantidad de compuestos *
+                  <input
+                    type="number"
+                    name="compoundQuantity"
+                    min="1"
+                    [max]="compoundMode === 'ARMAR' ? +info.maximoAdicionalArmable : +info.unidadesArmadas"
+                    step="1"
+                    [(ngModel)]="compoundQuantity"
+                    required
+                  />
+                </label>
+                <label>
+                  Observación
+                  <input
+                    name="compoundObservation"
+                    maxlength="250"
+                    [placeholder]="compoundMode === 'ARMAR' ? 'Ej. Armado adicional vitrina' : 'Ej. Liberar stock para venta suelta'"
+                    [(ngModel)]="compoundObservation"
+                  />
+                </label>
+              </div>
+
+              @if (compoundError()) {
+                <p class="alert alert--error" role="alert">{{ compoundError() }}</p>
+              }
+
+              <footer class="modal__actions">
+                <button class="btn btn--secondary" type="button" [disabled]="compoundSaving()" (click)="closeCompoundModal()">Cancelar</button>
+                <button
+                  class="btn btn--primary"
+                  type="submit"
+                  [disabled]="compoundSaving() || (compoundMode === 'ARMAR' ? +info.maximoAdicionalArmable <= 0 : +info.unidadesArmadas <= 0)"
+                >
+                  {{ compoundSaving() ? 'Procesando…' : (compoundMode === 'ARMAR' ? 'Armar unidades' : 'Liberar componentes') }}
+                </button>
+              </footer>
+            </form>
+          } @else if (compoundError()) {
+            <p class="alert alert--error" role="alert">{{ compoundError() }}</p>
+          }
+        </div>
       </section>
     </div>
   }

@@ -46,6 +46,8 @@ th { color: #687a72; font-size: .74rem; font-weight: 700; }
 .empty { margin: 0; padding: 1.5rem 0; color: #687a72; text-align: center; font-size: .85rem; }
 .modal-backdrop { position: fixed; z-index: 30; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(15 36 27 / 45%); }
 .modal { width: min(100%, 34rem); max-height: 92vh; overflow-y: auto; border: 1px solid #dce8e2; border-radius: 1rem; background: #fff; box-shadow: 0 20px 60px rgb(15 45 30 / 24%); }
+.modal--wide { width: min(100%, 44rem); }
+.compound-op-form { display: grid; gap: .75rem; }
 .modal__head { padding: .9rem 1.15rem; border-bottom: 1px solid #edf2ef; }
 .modal__close { width: 2rem; height: 2rem; border: 0; border-radius: .5rem; background: #eef7f1; font-size: 1.25rem; cursor: pointer; }
 .modal__body { display: grid; gap: .75rem; padding: 1rem 1.15rem; }

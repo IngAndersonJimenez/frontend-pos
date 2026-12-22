@@ -1,0 +1,145 @@
+<div class="margin-assistant">
+  <div class="margin-assistant__bar">
+    <div class="margin-assistant__summary">
+      @if (currentAnalysis(); as info) {
+        @if (info.status === 'loss') {
+          <span class="badge badge--danger">
+            Venta a pérdida · Margen {{ percent(info.marginPercent) }} ({{ money(info.profit) }})
+          </span>
+        } @else if (info.status === 'low') {
+          <span class="badge badge--warn">
+            Margen bajo: {{ percent(info.marginPercent) }} · Utilidad {{ money(info.profit) }}
+          </span>
+        } @else if (info.status === 'healthy') {
+          <span class="badge badge--ok">
+            Margen real: {{ percent(info.marginPercent) }} · Utilidad {{ money(info.profit) }}
+          </span>
+        } @else if (!hasValidCost()) {
+          <span class="muted">Ingresa el {{ costLabel.toLowerCase() }} para calcular el margen y el precio sugerido.</span>
+        }
+        @if (hasActiveTaxes() && info.finalShelfPrice > 0) {
+          <span class="pvp-chip">
+            PVP en caja: <strong>{{ money(info.finalShelfPrice) }}</strong>
+            @if (info.additionalTaxAmount > 0) {
+              <small>(+ {{ money(info.additionalTaxAmount) }} imp.)</small>
+            } @else if (info.includedTaxAmount > 0) {
+              <small>(incluye {{ money(info.includedTaxAmount) }} imp.)</small>
+            }
+          </span>
+        }
+      } @else {
+        <span class="muted">
+          @if (hasValidCost()) {
+            Usa la calculadora para definir el precio de venta según tu margen esperado.
+          } @else {
+            Ingresa el {{ costLabel.toLowerCase() }} para activar la calculadora de precio por margen.
+          }
+        </span>
+      }
+    </div>
+    <button
+      class="btn-toggle"
+      type="button"
+      [attr.aria-expanded]="open()"
+      (click)="toggleOpen()"
+    >
+      {{ open() ? 'Ocultar calculadora' : 'Calcular por margen' }}
+    </button>
+  </div>
+
+  @if (open()) {
+    <div class="calc-panel" role="region" aria-label="Calculadora de precio según margen">
+      @if (!hasValidCost()) {
+        <p class="calc-hint">
+          Primero ingresa un valor mayor a cero en <strong>{{ costLabel }}</strong> para calcular el precio de venta.
+        </p>
+      } @else {
+        <div class="calc-controls">
+          <div class="calc-cost">
+            <span>{{ costLabel }}</span>
+            <strong>{{ money(cost) }}</strong>
+          </div>
+
+          <label class="calc-field">
+            Ganancia esperada (%)
+            <input
+              type="number"
+              name="targetMargin"
+              min="0"
+              max="99.99"
+              step="0.5"
+              [ngModel]="targetMargin()"
+              (ngModelChange)="onTargetMarginChange($event)"
+              placeholder="Ej. 16"
+            />
+          </label>
+
+          <label class="calc-field">
+            Redondeo comercial
+            <select
+              name="roundingStep"
+              [ngModel]="roundingStep()"
+              (ngModelChange)="roundingStep.set(+$event === 50 ? 50 : +$event === 100 ? 100 : +$event === 500 ? 500 : 0)"
+            >
+              @for (opt of roundingOptions; track opt.value) {
+                <option [ngValue]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <div class="quick-chips" role="group" aria-label="Márgenes rápidos">
+          <span>Atajos:</span>
+          @for (m of quickMargins; track m) {
+            <button
+              type="button"
+              class="chip-btn"
+              [class.active]="targetMargin() === m"
+              (click)="selectQuickMargin(m)"
+            >
+              {{ m }}%
+            </button>
+          }
+        </div>
+
+        @if (marginOutOfRange()) {
+          <p class="calc-error" role="alert">El margen esperado debe estar entre 0% y 99,99%.</p>
+        } @else if (suggestion(); as sug) {
+          <div class="calc-grid">
+            <div class="metric">
+              <span>% Margen</span>
+              <strong>{{ decimal(sug.marginDecimal) }}</strong>
+            </div>
+            <div class="metric">
+              <span>Base % (1 − %)</span>
+              <strong>{{ decimal(sug.baseRatio) }}</strong>
+            </div>
+            <div class="metric">
+              <span>Utilidad neta</span>
+              <strong>{{ money(sug.effectiveProfit) }}</strong>
+            </div>
+            <div class="metric metric--highlight">
+              <span>{{ hasIncludedTaxes() ? 'Precio sugerido (imp. incl.)' : 'Precio venta sugerido' }}</span>
+              <strong>{{ money(sug.suggestedPrice) }}</strong>
+              @if (roundingStep() > 0 && sug.suggestedPrice !== sug.exactSuggestedPrice) {
+                <small>Exacto: {{ money(sug.exactSuggestedPrice) }} · Margen real: {{ percent(sug.effectiveMarginPercent) }}</small>
+              }
+            </div>
+          </div>
+
+          <div class="calc-footer">
+            <span class="calc-formula">
+              Fórmula: {{ money(cost) }} ÷ {{ decimal(sug.baseRatio) }} = {{ money(sug.netBase) }} (base neta)
+              @if (hasActiveTaxes()) {
+                · PVP caja: <strong>{{ money(sug.finalShelfPrice) }}</strong>
+              }
+            </span>
+            <button class="btn-apply" type="button" (click)="applySuggestedPrice()">
+              Aplicar {{ money(sug.suggestedPrice) }}
+            </button>
+          </div>
+        }
+      }
+    </div>
+  }
+</div>
