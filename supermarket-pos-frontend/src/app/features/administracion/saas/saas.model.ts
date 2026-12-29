@@ -88,3 +88,13 @@ export interface PosTenantUser {
   activo: boolean;
   creadoEn: string | null;
 }
+
+export interface ElectronicBillingActivationStatus {
+  id: number;
+  estado: 'PENDIENTE' | 'EN_PROCESO' | 'HABILITADA' | 'RECHAZADA';
+  nombreArchivoRut: string;
+  tamanoArchivoBytes: number;
+  correoEnviado: boolean;
+  creadoEn: string;
+  actualizadoEn: string | null;
+}

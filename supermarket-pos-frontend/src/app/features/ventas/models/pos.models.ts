@@ -78,6 +78,7 @@ export interface ElectronicBillingConfig {
   facturasEmitidas?: number | null;
   facturasDisponibles?: number | null;
   origenConfiguracion?: 'TP_CONFIGURACION' | 'CONFIGURACION_EMPRESA' | string;
+  bloqueadoPorDemo?: boolean;
 }
 
 export interface ElectronicBillingConfigRequest {

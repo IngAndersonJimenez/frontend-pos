@@ -1,7 +1,8 @@
-import { DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { DataTableAction, DataTableColumn, PageResult } from '../../../shared/ui/admin-ui.models';
 import { DataTable } from '../../../shared/ui/data-table/data-table';
 import { httpErrorMessage } from '../../../shared/ui/http-error-message';
@@ -9,6 +10,10 @@ import { PageHeader } from '../../../shared/ui/page-header/page-header';
 import { SearchInput } from '../../../shared/ui/search-input/search-input';
 import { ElectronicBillingConfig, ElectronicDocumentResponse } from '../../ventas/models/pos.models';
 import { PosApi } from '../../ventas/services/pos-api';
+import { SaasApi } from '../saas/saas-api';
+import { ElectronicBillingActivationStatus } from '../saas/saas.model';
+
+const MAX_RUT_SIZE_BYTES = 5 * 1024 * 1024;
 
 interface DocumentRow {
   id: number;
@@ -23,13 +28,14 @@ interface DocumentRow {
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DecimalPipe, FormsModule, PageHeader, SearchInput, DataTable],
+  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink, PageHeader, SearchInput, DataTable],
   selector: 'app-facturacion-electronica-page',
   styleUrl: './facturacion-electronica-page.scss',
   templateUrl: './facturacion-electronica-page.html',
 })
 export class FacturacionElectronicaPage implements OnInit {
   private readonly api = inject(PosApi);
+  private readonly saasApi = inject(SaasApi);
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly loadingConfig = signal(false);
@@ -38,6 +44,18 @@ export class FacturacionElectronicaPage implements OnInit {
   protected readonly actionBusy = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+
+  protected readonly loadingActivation = signal(false);
+  protected readonly uploadingRut = signal(false);
+  protected readonly activationRequest = signal<ElectronicBillingActivationStatus | null>(null);
+  protected readonly selectedRutFile = signal<File | null>(null);
+  protected readonly rutError = signal('');
+  protected readonly rutNotice = signal('');
+
+  protected readonly hasPendingActivation = computed(() => {
+    const status = this.activationRequest()?.estado;
+    return status === 'PENDIENTE' || status === 'EN_PROCESO';
+  });
 
   protected readonly config = signal<ElectronicBillingConfig | null>(null);
   protected notaDefecto = '';
@@ -55,6 +73,8 @@ export class FacturacionElectronicaPage implements OnInit {
     const cfg = this.config();
     return Boolean(cfg?.habilitado && cfg?.tieneClaveConfigurada);
   });
+
+  protected readonly isDemoLocked = computed(() => Boolean(this.config()?.bloqueadoPorDemo));
 
   protected readonly search = signal('');
   protected readonly estadoFilter = signal('');
@@ -107,6 +127,9 @@ export class FacturacionElectronicaPage implements OnInit {
         next: (cfg) => {
           this.applyConfig(cfg);
           this.loadingConfig.set(false);
+          if (!cfg.bloqueadoPorDemo && !(cfg.habilitado && cfg.tieneClaveConfigurada)) {
+            this.loadActivationStatus();
+          }
         },
         error: (err: unknown) => {
           this.loadingConfig.set(false);
@@ -199,6 +222,108 @@ export class FacturacionElectronicaPage implements OnInit {
         this.error.set(httpErrorMessage(err, 'No fue posible completar la operación con el proveedor de facturación.'));
       },
     });
+  }
+
+  protected onRutFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.rutError.set('');
+    this.rutNotice.set('');
+
+    if (!file) {
+      this.selectedRutFile.set(null);
+      return;
+    }
+
+    const isPdfExtension = file.name.toLowerCase().endsWith('.pdf');
+    const isPdfMime = !file.type || file.type === 'application/pdf';
+    if (!isPdfExtension || !isPdfMime) {
+      this.selectedRutFile.set(null);
+      input.value = '';
+      this.rutError.set('El archivo seleccionado debe ser el RUT en formato PDF (.pdf).');
+      return;
+    }
+
+    if (file.size === 0) {
+      this.selectedRutFile.set(null);
+      input.value = '';
+      this.rutError.set('El archivo PDF seleccionado está vacío.');
+      return;
+    }
+
+    if (file.size > MAX_RUT_SIZE_BYTES) {
+      this.selectedRutFile.set(null);
+      input.value = '';
+      this.rutError.set('El archivo PDF supera el tamaño máximo permitido (5 MB).');
+      return;
+    }
+
+    this.selectedRutFile.set(file);
+  }
+
+  protected clearRutFile(input?: HTMLInputElement): void {
+    this.selectedRutFile.set(null);
+    this.rutError.set('');
+    if (input) {
+      input.value = '';
+    }
+  }
+
+  protected submitActivationRequest(input?: HTMLInputElement): void {
+    const file = this.selectedRutFile();
+    if (!file || this.uploadingRut() || this.isDemoLocked() || this.hasPendingActivation()) {
+      return;
+    }
+
+    this.uploadingRut.set(true);
+    this.rutError.set('');
+    this.rutNotice.set('');
+
+    this.saasApi
+      .submitElectronicBillingActivationRequest(file)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.uploadingRut.set(false);
+          this.activationRequest.set(status);
+          this.selectedRutFile.set(null);
+          if (input) {
+            input.value = '';
+          }
+          this.rutNotice.set(
+            'Solicitud enviada correctamente. Nuestro equipo recibió tu RUT con prioridad alta y realizará la activación.',
+          );
+        },
+        error: (err: unknown) => {
+          this.uploadingRut.set(false);
+          this.rutError.set(
+            httpErrorMessage(err, 'No fue posible enviar la solicitud de activación. Intenta nuevamente.'),
+          );
+        },
+      });
+  }
+
+  protected formatBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    const kb = bytes / 1024;
+    if (kb < 1024) return `${kb.toFixed(1)} KB`;
+    return `${(kb / 1024).toFixed(2)} MB`;
+  }
+
+  private loadActivationStatus(): void {
+    this.loadingActivation.set(true);
+    this.saasApi
+      .getElectronicBillingActivationStatus()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (status) => {
+          this.activationRequest.set(status);
+          this.loadingActivation.set(false);
+        },
+        error: () => {
+          this.loadingActivation.set(false);
+        },
+      });
   }
 
   private applyConfig(cfg: ElectronicBillingConfig): void {

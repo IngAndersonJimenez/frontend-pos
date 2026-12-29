@@ -28,9 +28,10 @@ RUN apk add --no-cache wget && \
              /var/log/nginx \
              /var/run \
              /usr/share/nginx/html && \
-    touch /var/run/nginx.pid && \
-    chown -R appuser:appgroup /var/cache/nginx /var/log/nginx /var/run /usr/share/nginx/html && \
-    sed -i 's/user  nginx;/user  appuser;/' /etc/nginx/nginx.conf || true
+    touch /tmp/nginx.pid && \
+    chown -R appuser:appgroup /var/cache/nginx /var/log/nginx /var/run /usr/share/nginx/html /tmp/nginx.pid && \
+    sed -i -E 's|^[[:space:]]*pid[[:space:]]+[^;]+;|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf && \
+    sed -i -E '/^[[:space:]]*user[[:space:]]+/d' /etc/nginx/nginx.conf
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build --chown=appuser:appgroup /app/dist/supermarket-pos-frontend/browser/ /usr/share/nginx/html/

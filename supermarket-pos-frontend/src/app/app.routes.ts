@@ -7,7 +7,7 @@ export const routes: Routes = [
   {
     path: 'login',
     component: Login,
-    title: 'Iniciar sesión | Supermarket POS',
+    title: 'Iniciar sesión | Code Visión POS',
   },
   {
     path: '',
