@@ -20,9 +20,13 @@
           <p>Los parámetros técnicos, credenciales del proveedor tecnológico y resolución DIAN son gestionados por soporte.</p>
         </div>
         @if (!loadingConfig()) {
-          <span class="fe-badge" [class.fe-badge--active]="isActive()" [class.fe-badge--pending]="!isActive()">
-            {{ isActive() ? 'Habilitada' : 'Pendiente de parametrización' }}
-          </span>
+          @if (isDemoLocked()) {
+            <span class="fe-badge fe-badge--pending">No disponible en demo</span>
+          } @else {
+            <span class="fe-badge" [class.fe-badge--active]="isActive()" [class.fe-badge--pending]="!isActive()">
+              {{ isActive() ? 'Habilitada' : 'Pendiente de parametrización' }}
+            </span>
+          }
         }
       </div>
     </div>
@@ -57,13 +61,109 @@
         </div>
       </div>
 
-      @if (!isActive()) {
-        <p class="fe-support-note" role="status">
-          Para activar la emisión electrónica en esta empresa, solicita a soporte registrar las credenciales del proveedor en la parametrización del sistema.
-        </p>
+      @if (isDemoLocked()) {
+        <div class="alert alert--warning" role="status" style="display:flex; flex-direction:column; gap:0.75rem;">
+          <strong>Disponible al adquirir un plan</strong>
+          <p style="margin:0;">
+            Por tener acceso a una demo, no es posible acceder a la configuración de facturación electrónica (DIAN).
+            Esta funcionalidad estará disponible automáticamente al adquirir un plan.
+          </p>
+          <div>
+            <a routerLink="/administracion/suscripcion" class="btn btn--primary">
+              Ver planes y adquirir
+            </a>
+          </div>
+        </div>
+      } @else if (!isActive()) {
+        <div class="fe-activation-card" role="region" aria-label="Solicitud de activación de facturación electrónica">
+          <div class="fe-activation-card__header">
+            <div>
+              <h3>Solicitar activación de facturación electrónica</h3>
+              <p>
+                Para habilitar la facturación electrónica (DIAN) en tu empresa es necesario cargar el
+                <strong>RUT reciente en formato PDF</strong>. Al enviarlo, notificaremos automáticamente
+                a nuestro equipo con prioridad alta para realizar la parametrización.
+              </p>
+            </div>
+            @if (hasPendingActivation()) {
+              <span class="fe-badge fe-badge--pending">En revisión</span>
+            }
+          </div>
+
+          @if (rutNotice()) {
+            <p class="alert alert--success" role="status">{{ rutNotice() }}</p>
+          }
+          @if (rutError()) {
+            <p class="alert alert--error" role="alert">{{ rutError() }}</p>
+          }
+
+          @if (loadingActivation()) {
+            <p class="fe-muted">Consultando estado de solicitud…</p>
+          } @else if (hasPendingActivation() && activationRequest(); as req) {
+            <div class="fe-activation-status" role="status">
+              <strong>Solicitud enviada y en revisión por soporte</strong>
+              <p>
+                Archivo cargado: <strong>{{ req.nombreArchivoRut }}</strong>
+                ({{ formatBytes(req.tamanoArchivoBytes) }}) ·
+                Fecha: {{ req.creadoEn | date: 'dd/MM/yyyy HH:mm' }}.
+              </p>
+              <p class="fe-muted">
+                Nuestro equipo revisará el documento y habilitará la emisión electrónica en tu empresa.
+              </p>
+            </div>
+          } @else {
+            @if (activationRequest()?.estado === 'RECHAZADA') {
+              <p class="alert alert--warning" role="status">
+                Tu solicitud anterior fue marcada como rechazada. Por favor carga nuevamente un RUT reciente en formato PDF.
+              </p>
+            }
+            <div class="fe-rut-upload">
+              <label class="fe-rut-upload__label" for="rut-file-input">
+                RUT reciente (PDF, máximo 5 MB)
+                <input
+                  #rutFileInput
+                  id="rut-file-input"
+                  name="rutFile"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  [disabled]="uploadingRut()"
+                  (change)="onRutFileSelected($event)"
+                />
+              </label>
+
+              @if (selectedRutFile(); as file) {
+                <div class="fe-rut-selected">
+                  <span>
+                    Archivo seleccionado: <strong>{{ file.name }}</strong> ({{ formatBytes(file.size) }})
+                  </span>
+                  <button
+                    type="button"
+                    class="fe-rut-clear"
+                    [disabled]="uploadingRut()"
+                    (click)="clearRutFile(rutFileInput)"
+                  >
+                    Quitar
+                  </button>
+                </div>
+              }
+
+              <div class="fe-actions">
+                <button
+                  type="button"
+                  class="btn-save"
+                  [disabled]="!selectedRutFile() || uploadingRut()"
+                  (click)="submitActivationRequest(rutFileInput)"
+                >
+                  {{ uploadingRut() ? 'Enviando solicitud…' : 'Enviar RUT y solicitar activación' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
       }
     }
 
+    @if (!isDemoLocked()) {
     <form class="fe-form" (ngSubmit)="saveConfig()">
       <div class="fe-prefs">
         <label>
@@ -88,6 +188,7 @@
         </button>
       </div>
     </form>
+    }
   </section>
 
   <section class="form-card">

@@ -19,7 +19,7 @@ export interface PrintableReceiptData {
 export class ThermalReceiptPrinter {
   buildHtml(data: PrintableReceiptData): string {
     const width = data.paperWidthMm === 58 ? 58 : 80;
-    const companyName = data.company?.nombreComercial || data.company?.razonSocial || 'Supermarket POS';
+    const companyName = data.company?.nombreComercial || data.company?.razonSocial || 'Code Visión POS';
     const companyNit = data.company?.numeroDocumento
       ? `${data.company.tipoDocumento || 'NIT'}: ${data.company.numeroDocumento}`
       : '';

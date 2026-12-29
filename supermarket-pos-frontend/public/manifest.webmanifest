@@ -1,6 +1,6 @@
 {
-  "name": "supermarket-pos-frontend",
-  "short_name": "supermarket-pos-frontend",
+  "name": "CodeVision POS",
+  "short_name": "CodeVision POS",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

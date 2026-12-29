@@ -4,6 +4,7 @@ import { Observable, map } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
   ApplicationRole,
+  ElectronicBillingActivationStatus,
   PaymentPlanUserInfo,
   PaymentPlanUserInfoList,
   PosTenantUser,
@@ -149,6 +150,24 @@ export class SaasApi {
   togglePosUserStatus(id: number, activo: boolean): Observable<PosTenantUser> {
     const params = new HttpParams().set('activo', activo);
     return this.http.patch<PosTenantUser>(`${this.posUrl}/v1/usuarios/${id}/activo`, null, { params });
+  }
+
+  // ---- Solicitud de activación de Facturación Electrónica (pos-subscription-service) ----
+  getElectronicBillingActivationStatus(): Observable<ElectronicBillingActivationStatus | null> {
+    return this.http
+      .get<ElectronicBillingActivationStatus>(`${this.subUrl}/electronic-billing/activation-request/status`, {
+        observe: 'response',
+      })
+      .pipe(map((res) => (res.status === 204 ? null : (res.body ?? null))));
+  }
+
+  submitElectronicBillingActivationRequest(rutFile: File): Observable<ElectronicBillingActivationStatus> {
+    const formData = new FormData();
+    formData.append('rut', rutFile, rutFile.name);
+    return this.http.post<ElectronicBillingActivationStatus>(
+      `${this.subUrl}/electronic-billing/activation-request`,
+      formData,
+    );
   }
 
   private ensureSuccess(res: ResponseGenericDTO<unknown>, fallback: string): void {
