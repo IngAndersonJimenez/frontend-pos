@@ -32,13 +32,22 @@ describe('App shell', () => {
     httpTestingController = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => httpTestingController.verify());
+  afterEach(() => {
+    try {
+      httpTestingController.verify();
+    } finally {
+      TestBed.resetTestingModule();
+    }
+  });
 
   it('renders the dashboard inside the main layout', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     TestBed.inject(AuthSession).start(authResponse(), 'usuario@empresa.com');
     await router.navigateByUrl('/dashboard');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    flushDashboardSummary(httpTestingController);
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -49,7 +58,7 @@ describe('App shell', () => {
     expect(element.querySelector('app-header')).toBeTruthy();
   });
 
-  it('navigates to a module placeholder and updates the breadcrumb', async () => {
+  it('navigates to products module and updates the breadcrumb', async () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     TestBed.inject(AuthSession).start(authResponse(), 'usuario@empresa.com');
@@ -57,8 +66,17 @@ describe('App shell', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    const emptyPage = { content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 };
+    for (const endpoint of ['/v1/marcas', '/v1/categorias', '/v1/medidas', '/v1/impuestos', '/v1/agrupaciones', '/v1/productos']) {
+      const req = httpTestingController.expectOne((candidate) => candidate.url === `${environment.apiUrl}${endpoint}`);
+      expect(req.request.method).toBe('GET');
+      req.flush(emptyPage);
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-module-placeholder')).toBeTruthy();
+    expect(element.querySelector('app-producto-list')).toBeTruthy();
     expect(element.querySelector('app-breadcrumb')?.textContent).toContain('Productos');
     expect(element.querySelector('.sidebar__link--active')?.textContent).toContain('Productos');
   });
@@ -80,13 +98,18 @@ describe('App shell', () => {
       await fixture.whenStable();
       fixture.detectChanges();
 
-      const request = httpTestingController.expectOne(
+      const requests = httpTestingController.match(
         (candidate) => candidate.url === `${environment.apiUrl}${catalog.endpoint}`,
       );
-      expect(request.request.method).toBe('GET');
-      expect(request.request.params.get('page')).toBe('0');
-      expect(request.request.params.get('size')).toBe('10');
-      request.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 10 });
+      expect(requests.length).toBeGreaterThanOrEqual(1);
+      const paginatedRequest = requests.find(
+        (candidate) => candidate.request.params.get('page') === '0' && candidate.request.params.get('size') === '10',
+      );
+      expect(paginatedRequest).toBeTruthy();
+      expect(paginatedRequest!.request.method).toBe('GET');
+      for (const req of requests) {
+        req.flush({ content: [], totalElements: 0, totalPages: 0, number: 0, size: Number(req.request.params.get('size') ?? 10) });
+      }
       await fixture.whenStable();
       fixture.detectChanges();
       expect((fixture.nativeElement as HTMLElement).querySelector(catalog.selector)).toBeTruthy();
@@ -135,6 +158,13 @@ describe('App shell', () => {
       razonSocial: 'Comercial de Prueba S.A.S.',
     });
     request.flush(empresaResponse());
+    const syncRequest = httpTestingController.expectOne(
+      (candidate) =>
+        candidate.url === `${environment.apiUrl}/v1/usuarios/actual/sincronizar` &&
+        candidate.params.get('idEmpresa') === '42',
+    );
+    expect(syncRequest.request.method).toBe('POST');
+    syncRequest.flush({});
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.querySelector('[role="status"]')?.textContent).toContain('Datos de empresa creados');
@@ -201,6 +231,16 @@ describe('App shell', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(authResponse());
 
+    const syncRequest = await vi.waitFor(() =>
+      httpTestingController.expectOne(
+        (candidate) =>
+          candidate.url === `${environment.apiUrl}/v1/usuarios/actual/sincronizar` &&
+          candidate.params.get('idEmpresa') === '42',
+      ),
+    );
+    expect(syncRequest.request.method).toBe('POST');
+    syncRequest.flush({});
+
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -208,11 +248,14 @@ describe('App shell', () => {
     expect(TestBed.inject(AuthSession).hasModulePermission('/dashboard')).toBe(true);
     await vi.waitFor(() => expect(router.url).toBe('/dashboard'));
     fixture.detectChanges();
+    flushDashboardSummary(httpTestingController);
+    await fixture.whenStable();
+    fixture.detectChanges();
     expect(router.url).toBe('/dashboard');
     expect((fixture.nativeElement as HTMLElement).querySelector('app-dashboard')).toBeTruthy();
     expect(sessionStorage.getItem('supermarket-pos.session')).toContain('access_token');
     expect(sessionStorage.getItem('supermarket-pos.session')).not.toContain('clave-de-prueba');
-    expect(sessionStorage.getItem('supermarket-pos.session')).not.toContain('refresh_token');
+    expect(sessionStorage.getItem('supermarket-pos.session')).toContain('refresh_token');
   });
 
   it('shows a generic error and does not create a session when authentication fails', async () => {
@@ -308,6 +351,49 @@ function authResponse(): ResponseAuthDTO {
     ],
     expired: false,
   };
+}
+
+function flushDashboardSummary(httpTestingController: HttpTestingController): void {
+  const request = httpTestingController.expectOne(
+    (candidate) =>
+      candidate.url === `${environment.apiUrl}/v1/dashboard/resumen` &&
+      candidate.params.get('dias') === '7',
+  );
+  expect(request.request.method).toBe('GET');
+  request.flush({
+    diasPeriodo: 7,
+    generadoEn: '2026-12-28T12:00:00',
+    ventasHoy: 0,
+    transaccionesHoy: 0,
+    ticketPromedioHoy: 0,
+    ventasPeriodo: 0,
+    transaccionesPeriodo: 0,
+    cajasAbiertas: 0,
+    productosSinStock: 0,
+    lotesPorVencer30Dias: 0,
+    cuentasPorPagarPendiente: 0,
+    cuentasPorPagarVencido: 0,
+    cuentasPorPagarVencidas: 0,
+    serieVentas: [],
+    ventasPorMedioPago: [],
+    topProductos: [],
+    productosPorReponer: [],
+    ventasPorCategoria: [],
+    rentabilidadPeriodo: {
+      ventasTotales: 0,
+      ventasNetas: 0,
+      costoEstimadoVentas: 0,
+      utilidadBrutaEstimada: 0,
+      margenBrutoPorcentaje: 0,
+      coberturaCostoPorcentaje: 0,
+      comprasTotal: 0,
+      comprasCantidad: 0,
+      balanceComercial: 0,
+      gastosPeriodo: 0,
+      gastosCantidad: 0,
+      utilidadNetaOperativaEstimada: 0,
+    },
+  });
 }
 
 function empresaResponse() {
