@@ -19,7 +19,9 @@ Respetar la estructura por capas y funcionalidades:
 
 - `core/`: autenticación (`AuthApi`, `AuthSession`, `AuthTokenService`, `authGuard`, `authInterceptor`), `UsuarioApi`, modelos transversales y navegación (`navigation.config.ts`). No dejar servicios vacíos ni directorios duplicados.
 - `layout/`: shell principal (`MainLayout`, `Sidebar`, `Navbar`, `Breadcrumb`).
-- `features/`: módulos de negocio autocontenidos con sus propios `*-api.ts`, `*.model.ts`, listados y formularios (`auth`, `dashboard`, `empresa`, `administracion/*`, `catalogos/*`, `ventas/*`, etc.).
+- `features/`: módulos de negocio autocontenidos con sus propios `*-api.ts`, `*.model.ts`, listados y formularios (`auth`, `dashboard`, `empresa`, `gastos`, `administracion/*`, `catalogos/*`, `ventas/*`, `compras/*`, `inventario/*`, `devoluciones/*`, etc.).
+- **Identidad visual oficial:** la marca visible en toda la aplicación es **`Code Visión POS`** (`CODE VISION SOLUTIONS S.A.S.`), con copy neutro multi-giro (*«Todo tu negocio, en un solo lugar.»*), `favicon.ico`, `public/logo.png` y los 8 íconos PWA en `public/icons/`.
+- **Facturación electrónica en demo:** respetar `bloqueadoPorDemo` devuelto por `backend-pos` ocultando el formulario de configuración y mostrando el aviso con CTA hacia `/administracion/suscripcion`.
 - `shared/ui/`: componentes reutilizables (`PageHeader`, `SearchInput`, `DataTable`, `StatusBadge`, `FormActions`, `ConfirmDialog`, `ModulePlaceholder`) y traducción de errores (`http-error-message.ts`).
 
 ## Patrones Angular y TypeScript
