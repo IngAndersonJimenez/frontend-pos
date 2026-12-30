@@ -4,4 +4,5 @@ export const environment = {
   keycloakUrl: 'http://localhost:8080',
   authApiUrl: 'http://localhost:9072',
   subscriptionApiUrl: 'http://localhost:8095/api',
+  landingUrl: 'http://localhost:4200',
 };
