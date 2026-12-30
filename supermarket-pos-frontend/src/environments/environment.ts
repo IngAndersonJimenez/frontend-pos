@@ -4,4 +4,5 @@ export const environment = {
   keycloakUrl: 'https://auth.superpos.com',
   authApiUrl: '/auth-api',
   subscriptionApiUrl: '/subscription-api',
+  landingUrl: 'https://landing.codevisonpos.com',
 };

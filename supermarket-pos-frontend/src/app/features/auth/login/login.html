@@ -70,6 +70,14 @@
         @if (loginForm.controls.password.hasError('required') && loginForm.controls.password.touched) {
           <span class="login-form__error" id="password-error">Ingresa tu contraseña.</span>
         }
+        <a
+          style="align-self: flex-end; color: var(--color-primary); font-size: 0.78rem; font-weight: 600; text-decoration: none;"
+          [href]="forgotPasswordUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          ¿Olvidaste tu contraseña?
+        </a>
       </div>
 
       @if (errorMessage()) {
