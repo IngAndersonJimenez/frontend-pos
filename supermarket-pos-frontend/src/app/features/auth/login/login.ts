@@ -10,6 +10,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthApi } from '../../../core/services/auth-api';
 import { AuthSession } from '../../../core/services/auth-session';
 import { UsuarioApi } from '../../../core/services/usuario-api';
+import { environment } from '../../../../environments/environment';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +29,7 @@ export class Login {
   protected readonly passwordVisible = signal(false);
   protected readonly isLoading = signal(false);
   protected readonly errorMessage = signal('');
+  protected readonly forgotPasswordUrl = `${environment.landingUrl}/reset-password`;
   protected readonly loginForm = this.formBuilder.nonNullable.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', Validators.required],
