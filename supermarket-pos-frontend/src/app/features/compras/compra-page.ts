@@ -11,6 +11,8 @@ import { SucursalApi } from '../administracion/sucursales/sucursal-api';
 import { Sucursal } from '../administracion/sucursales/sucursal.model';
 import { ProveedorApi } from '../proveedores/proveedor-api';
 import { Proveedor } from '../proveedores/proveedor.model';
+import { ProductoApi } from '../catalogos/productos/producto-api';
+import { PresentacionProducto } from '../catalogos/productos/producto.model';
 import { CompraApi } from './compra-api';
 import {
   CompraDetalle,
@@ -58,6 +60,7 @@ type LineFilterMode = 'ALL' | 'PENDING' | 'MATCHED';
 })
 export class CompraPage implements OnInit {
   private readonly compraApi = inject(CompraApi);
+  private readonly productoApi = inject(ProductoApi);
   private readonly proveedorApi = inject(ProveedorApi);
   private readonly sucursalApi = inject(SucursalApi);
   private readonly bodegaApi = inject(BodegaApi);
@@ -93,6 +96,8 @@ export class CompraPage implements OnInit {
   protected draftNumeroFactura = '';
   protected draftFechaEmision = todayIso();
   protected draftObservacion = '';
+  protected readonly draftLinesPresentations = signal<Record<number, PresentacionProducto[]>>({});
+  private readonly loadedPresentationIds = new Set<number>();
   protected draftLines: DraftLine[] = [];
   protected rememberSupplierCodes = true;
   private nextRowId = 1;
@@ -219,6 +224,9 @@ export class CompraPage implements OnInit {
             descuento: Number(l.descuento || 0),
           }));
           if (!this.draftLines.length) this.draftLines = [this.emptyLine()];
+          this.draftLines.forEach((l) => {
+            if (l.productoId) this.ensurePresentationsLoaded(l.productoId);
+          });
           this.draftOpen.set(true);
         },
         error: (err: unknown) =>
@@ -273,6 +281,9 @@ export class CompraPage implements OnInit {
             matchMethod: l.metodoEmparejamiento,
           }));
           if (!this.draftLines.length) this.draftLines = [this.emptyLine()];
+          this.draftLines.forEach((l) => {
+            if (l.productoId) this.ensurePresentationsLoaded(l.productoId);
+          });
           this.draftOpen.set(true);
         },
         error: (err: unknown) => {
@@ -283,14 +294,59 @@ export class CompraPage implements OnInit {
   }
 
   protected onLineProductSelected(line: DraftLine, product: SelectedProductSummary | null): void {
+    const changed = line.productoId !== (product?.id ?? null);
     line.selectedProduct = product;
     line.productoId = product?.id ?? null;
+    if (changed) {
+      line.presentacionId = null;
+    }
+    if (product?.id) {
+      this.ensurePresentationsLoaded(product.id);
+    }
     if (product && line.matchMethod === 'NO_ENCONTRADO') {
       line.matchMethod = 'MANUAL';
     } else if (!product && line.xmlLabel) {
       line.matchMethod = 'NO_ENCONTRADO';
     }
     this.draftLines = [...this.draftLines];
+  }
+
+  protected purchasePresentationsFor(productoId: number | null): PresentacionProducto[] {
+    if (!productoId) return [];
+    return this.draftLinesPresentations()[productoId] ?? [];
+  }
+
+  protected lineBaseQuantity(line: DraftLine): number {
+    const factor = this.lineFactor(line);
+    return Number((Number(line.cantidad || 0) * factor).toFixed(3));
+  }
+
+  protected lineFactor(line: DraftLine): number {
+    if (!line.productoId || !line.presentacionId) return 1;
+    const match = this.purchasePresentationsFor(line.productoId).find((p) => p.id === line.presentacionId);
+    return match ? Number(match.factorABase || 1) : 1;
+  }
+
+  private ensurePresentationsLoaded(productoId: number): void {
+    if (this.loadedPresentationIds.has(productoId)) return;
+    this.loadedPresentationIds.add(productoId);
+    this.productoApi
+      .consultar(productoId)
+      .pipe(
+        catchError(() => of(null)),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((producto) => {
+        if (!producto) {
+          this.loadedPresentationIds.delete(productoId);
+          return;
+        }
+        const active = (producto.presentaciones ?? []).filter((p) => p.activo && p.permiteCompra);
+        this.draftLinesPresentations.update((current) => ({
+          ...current,
+          [productoId]: active,
+        }));
+      });
   }
 
   protected onDraftSupplierChange(supplierId: number | null): void {
@@ -321,6 +377,7 @@ export class CompraPage implements OnInit {
           const hit = byRow.get(line.rowId);
           if (!hit || !hit.productoIdSugerido) return line;
           matchedNow++;
+          this.ensurePresentationsLoaded(hit.productoIdSugerido);
           return {
             ...line,
             productoId: hit.productoIdSugerido,

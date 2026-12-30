@@ -47,10 +47,17 @@
   </nav>
 
   <div class="sidebar__footer">
-    <span class="sidebar__footer-mark" aria-hidden="true">S</span>
-    <span class="sidebar__footer-copy">
-      <strong>Espacio de trabajo</strong>
-      <span>Interfaz en preparación</span>
-    </span>
+    <a
+      class="sidebar__link"
+      href="https://landing.codevisonpos.com/ayuda"
+      target="_blank"
+      rel="noopener noreferrer"
+      [attr.title]="collapsed ? 'Centro de ayuda' : null"
+    >
+      <svg class="sidebar__icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Zm0-6v.01M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" />
+      </svg>
+      <span class="sidebar__link-label">Centro de ayuda</span>
+    </a>
   </div>
 </aside>

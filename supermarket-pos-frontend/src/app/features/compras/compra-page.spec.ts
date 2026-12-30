@@ -120,12 +120,21 @@ describe('CompraPage full-page editor with DIAN XML/ZIP import', () => {
       ],
       advertencias: [],
     });
+    http.expectOne(`${environment.apiUrl}/v1/productos/1`).flush({
+      id: 1,
+      sku: 'LECHE-1L',
+      descripcion: 'Leche Entera 1L',
+      presentaciones: [
+        { id: 10, nombre: 'Paca x12', medidaId: 1, factorABase: 12, permiteCompra: true, permiteVenta: true, activo: true },
+      ],
+    });
     fixture.detectChanges();
 
     // Editor renders full-page (no modal-backdrop)
     const el = fixture.nativeElement as HTMLElement;
     expect(component.draftOpen()).toBe(true);
     expect(el.querySelector('.modal-backdrop')).toBeNull();
+    expect(el.querySelector('.line-presentation select')).not.toBeNull();
     expect(component.draftNumeroFactura).toBe('SETT9901');
     expect(component.draftProveedorId).toBe(7);
     expect(component.matchedLinesCount).toBe(1);
@@ -302,12 +311,24 @@ describe('CompraPage full-page editor with DIAN XML/ZIP import', () => {
 
     expect(component.draftLines[0].productoId).toBe(50);
     expect(component.draftLines[0].matchMethod).toBe('ALIAS_CODIGO_PROVEEDOR');
+    http.expectOne(`${environment.apiUrl}/v1/productos/50`).flush({
+      id: 50,
+      sku: 'FUZE-400',
+      descripcion: 'Fuze Durazno 400ml',
+      presentaciones: [],
+    });
 
     // Manually pair the remaining description-only line
     component.onLineProductSelected(component.draftLines[1], {
       id: 60,
       sku: 'BRISA-600',
       descripcion: 'Agua Brisa Manzana 600ml',
+    });
+    http.expectOne(`${environment.apiUrl}/v1/productos/60`).flush({
+      id: 60,
+      sku: 'BRISA-600',
+      descripcion: 'Agua Brisa Manzana 600ml',
+      presentaciones: [],
     });
 
     component.submitDraft();

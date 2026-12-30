@@ -192,6 +192,7 @@
       <app-sale-cart
         [lines]="lines"
         (quantityChanged)="changeQuantity($event.id, $event.value)"
+        (presentationChanged)="changePresentation($event.id, $event.presentationId)"
         (discountChanged)="changeDiscount($event.id, $event.value)"
         (remove)="removeLine($event)"
         (clear)="clearCart()"

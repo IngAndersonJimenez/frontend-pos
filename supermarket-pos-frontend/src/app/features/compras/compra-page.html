@@ -7,6 +7,14 @@
         <p class="subtitle">Registra facturas de proveedores manualmente o importa directamente el archivo .xml / .zip DIAN (UBL 2.1) para ingresar inventario y cuentas por pagar.</p>
       </div>
       <div class="comp-header__actions">
+        <a
+          class="btn btn--secondary"
+          href="https://landing.codevisonpos.com/ayuda/importar-factura-xml-dian"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Ver guía para importar facturas XML DIAN"
+          >? Ayuda XML</a
+        >
         <label class="btn btn--secondary upload-btn" [class.disabled]="importingXml()">
           {{ importingXml() ? 'Analizando XML…' : 'Importar XML / ZIP DIAN' }}
           <input type="file" accept=".xml,.zip" [disabled]="importingXml()" (change)="onXmlFileSelected($event)" hidden />
@@ -235,6 +243,29 @@
                   [disabled]="saving()"
                   (selectedChange)="onLineProductSelected(line, $event)"
                 />
+                @if (line.productoId && purchasePresentationsFor(line.productoId).length) {
+                  <div class="line-presentation">
+                    <label class="line-presentation__label">
+                      Presentación:
+                      <select
+                        [name]="'pres_' + line.rowId"
+                        [(ngModel)]="line.presentacionId"
+                        [disabled]="saving()"
+                        aria-label="Presentación de compra"
+                      >
+                        <option [ngValue]="null">Unidad base (×1)</option>
+                        @for (pr of purchasePresentationsFor(line.productoId); track pr.id) {
+                          <option [ngValue]="pr.id">{{ pr.nombre }} (×{{ pr.factorABase }})</option>
+                        }
+                      </select>
+                    </label>
+                    @if (lineFactor(line) > 1) {
+                      <small class="line-presentation__hint">
+                        Ingresan <strong>{{ lineBaseQuantity(line) }}</strong> uds base al inventario
+                      </small>
+                    }
+                  </div>
+                }
                 @if (line.xmlLabel) {
                   <small class="xml-line-meta">
                     XML: <strong>{{ line.xmlLabel }}</strong>{{ line.xmlCode ? ' [' + line.xmlCode + ']' : '' }}

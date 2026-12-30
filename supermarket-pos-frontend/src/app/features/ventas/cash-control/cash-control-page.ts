@@ -13,7 +13,15 @@ import { RegisterPanel } from '../components/register-panel/register-panel';
           <h1 id="cash-control-title">Control de caja</h1>
           <p>Administra la apertura, los movimientos de efectivo y el cierre de la sesión.</p>
         </div>
-        <a class="back-link" routerLink="/ventas">Volver a ventas</a>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+          <a
+            class="back-link"
+            href="https://landing.codevisonpos.com/ayuda/apertura-cierre-arqueo-caja"
+            target="_blank"
+            rel="noopener noreferrer"
+          >? Guía de caja</a>
+          <a class="back-link" routerLink="/ventas">Volver a ventas</a>
+        </div>
       </header>
 
       <div class="cash-control__content">

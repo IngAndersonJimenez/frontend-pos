@@ -6,6 +6,25 @@ export interface PageResponse<T> {
   size: number;
 }
 
+export interface ProductPresentation {
+  id: number;
+  nombre: string;
+  medidaId: number;
+  factorABase: number | string;
+  permiteCompra: boolean;
+  permiteVenta: boolean;
+  activo: boolean;
+}
+
+export interface ProductBarcode {
+  id: number;
+  codigoBarras: string;
+  tipoCodigo: string;
+  factorConversion: number | string;
+  principal: boolean;
+  activo: boolean;
+}
+
 export interface Product {
   id: number;
   sku: string;
@@ -15,6 +34,8 @@ export interface Product {
   permiteFraccion: boolean;
   activo: boolean;
   impuestos?: ProductTax[];
+  presentaciones?: ProductPresentation[];
+  codigosBarras?: ProductBarcode[];
 }
 
 export interface ProductTax {
@@ -184,6 +205,9 @@ export interface CartLine {
   quantity: number;
   discount: number;
   availableStock?: number | null;
+  presentationId?: number | null;
+  presentationFactor?: number;
+  presentationName?: string | null;
 }
 
 export interface SaleLineRequest {
