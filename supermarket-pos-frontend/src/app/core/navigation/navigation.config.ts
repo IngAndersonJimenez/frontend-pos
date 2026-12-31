@@ -78,6 +78,18 @@ export const navigationSections: NavigationSection[] = [
           'M5 3h14v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L5 21V3z M8 8h8 M8 12h8 M8 16h5',
       },
       {
+        label: 'Sugerido de compras',
+        path: '/compras/sugerido',
+        iconPath:
+          'M3 17l6-6 4 4 8-8 M14 7h7v7',
+      },
+      {
+        label: 'Órdenes de compra',
+        path: '/compras/ordenes',
+        iconPath:
+          'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2 M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2 M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2 M9 14l2 2 4-4',
+      },
+      {
         label: 'Cuentas por pagar',
         path: '/compras/cuentas-por-pagar',
         iconPath:
