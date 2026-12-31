@@ -1,0 +1,307 @@
+/* Variantes visuales seleccionables por el usuario:
+   - classic  (Propuesta 1: barra verde + 2 columnas familiar)
+   - modern   (Propuesta 2: ancho completo + dock inferior en 3 bloques)
+   - cockpit  (Propuesta 3: split-pane con panel derecho fijo de cobro) */
+
+.checkout__body {
+  display: contents;
+}
+
+/* ==========================================================================
+   PROPUESTA 1 · CLÁSICO (Por defecto — familiar al sistema anterior)
+   ========================================================================== */
+.checkout--classic .checkout__header {
+  border-color: #087f5b;
+  background: #087f5b;
+  color: #fff;
+}
+
+.checkout--classic .checkout__title h1,
+.checkout--classic .checkout__title p,
+.checkout--classic .checkout__title a {
+  color: #fff;
+}
+
+.checkout--classic .eyebrow {
+  color: #d1fae5;
+}
+
+.checkout--classic .checkout__session-summary {
+  border-color: rgb(255 255 255 / 26%);
+  background: rgb(255 255 255 / 14%);
+}
+
+.checkout--classic .checkout__session-copy strong {
+  color: #fff;
+}
+
+.checkout--classic .checkout__session-copy span {
+  color: #e6fcf5;
+}
+
+.checkout--classic .checkout__session-divider {
+  background: rgb(255 255 255 / 35%);
+}
+
+.checkout--classic .checkout__session-action {
+  background: #fff;
+  color: #087f5b;
+}
+
+.checkout--classic .focus-button {
+  border-color: #fff;
+  background: #fff;
+  color: #087f5b;
+}
+
+.checkout--classic .history-button {
+  border-color: rgb(255 255 255 / 35%);
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+}
+
+.checkout--classic .checkout__workarea {
+  grid-template-columns: 18rem minmax(0, 1fr);
+  grid-template-areas:
+    'scan cart'
+    'held cart';
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.checkout--classic .receipt-card {
+  grid-column: 1 / -1;
+}
+
+.checkout--classic .scan-card {
+  grid-area: scan;
+  border-color: #cfe4da;
+}
+
+.checkout--classic .held-bar {
+  grid-area: held;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.checkout--classic .held-bar__list {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.checkout--classic .held-chip {
+  justify-content: space-between;
+}
+
+.checkout--classic app-sale-cart {
+  grid-area: cart;
+  min-width: 0;
+}
+
+.checkout--classic ::ng-deep app-barcode-reader .scan {
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.checkout--classic ::ng-deep app-barcode-reader .scan-field--primary input {
+  border-color: #087f5b;
+}
+
+.checkout--classic .checkout-dock {
+  border-top: 2px solid #087f5b;
+}
+
+.checkout--classic .clear-button {
+  background: #e03131;
+  border-color: #e03131;
+  color: #fff;
+}
+
+.checkout--classic .checkout-button {
+  background: #087f5b;
+}
+
+.checkout--classic .dock-total strong {
+  color: #087f5b;
+}
+
+.checkout--classic .dock-paid input {
+  border-color: #087f5b;
+}
+
+/* ==========================================================================
+   PROPUESTA 3 · EFICIENCIA (Split-pane con panel derecho fijo de cobro)
+   ========================================================================== */
+.checkout--cockpit {
+  padding-bottom: 1.25rem;
+}
+
+.checkout--cockpit .checkout__header {
+  padding: 0.5rem 0.9rem;
+  border-color: #0c3b2e;
+  background: #0c3b2e;
+  color: #fff;
+}
+
+.checkout--cockpit .checkout__title h1,
+.checkout--cockpit .checkout__title p,
+.checkout--cockpit .checkout__title a {
+  color: #fff;
+}
+
+.checkout--cockpit .eyebrow {
+  color: #86efac;
+}
+
+.checkout--cockpit .checkout__session-summary {
+  border-color: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 12%);
+}
+
+.checkout--cockpit .checkout__session-copy strong {
+  color: #fff;
+}
+
+.checkout--cockpit .checkout__session-copy span {
+  color: #d1fae5;
+}
+
+.checkout--cockpit .checkout__session-divider {
+  background: rgb(255 255 255 / 30%);
+}
+
+.checkout--cockpit .checkout__session-action,
+.checkout--cockpit .focus-button {
+  border-color: #fff;
+  background: #fff;
+  color: #0c3b2e;
+}
+
+.checkout--cockpit .history-button {
+  border-color: rgb(255 255 255 / 30%);
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+}
+
+.checkout--cockpit .checkout__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 21rem;
+  align-items: start;
+  gap: 0.9rem;
+}
+
+.checkout--cockpit .checkout-dock {
+  position: sticky;
+  top: 0.75rem;
+  bottom: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.85rem;
+  margin: 0;
+  padding: 0.95rem;
+  border: 1px solid #cfe0d9;
+  border-radius: 0.9rem;
+  box-shadow: 0 6px 20px rgb(12 59 46 / 10%);
+}
+
+.checkout--cockpit .dock-summary {
+  order: 1;
+  flex-direction: column-reverse;
+  align-items: stretch;
+  gap: 0.3rem;
+  padding: 1rem;
+  border: 0;
+  border-radius: 0.8rem;
+  background: #0c3b2e;
+  color: #fff;
+}
+
+.checkout--cockpit .dock-divider {
+  display: none;
+}
+
+.checkout--cockpit .dock-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+}
+
+.checkout--cockpit .dock-stat span,
+.checkout--cockpit .dock-total span {
+  color: #bbf7d0;
+}
+
+.checkout--cockpit .dock-stat strong {
+  color: #fff;
+  font-size: 0.95rem;
+}
+
+.checkout--cockpit .dock-total strong {
+  color: #86efac;
+  font-size: 2.15rem;
+  letter-spacing: -0.03em;
+}
+
+.checkout--cockpit .dock-payment-group {
+  order: 2;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.checkout--cockpit .dock-paid input {
+  width: 100%;
+  height: 3rem;
+  border-color: #138a50;
+  font-size: 1.4rem;
+}
+
+.checkout--cockpit .dock-change {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.9rem;
+}
+
+.checkout--cockpit .dock-change strong {
+  font-size: 1.45rem;
+}
+
+.checkout--cockpit .checkout-button {
+  width: 100%;
+  min-height: 3.35rem;
+  background: #138a50;
+  font-size: 1rem;
+}
+
+.checkout--cockpit .dock-actions {
+  order: 3;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.checkout--cockpit .dock-actions button {
+  width: 100%;
+}
+
+/* ==========================================================================
+   RESPONSIVE: en pantallas compactas, Classic y Cockpit colapsan limpiamente
+   ========================================================================== */
+@media (max-width: 1080px) {
+  .checkout--classic .checkout__workarea {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'scan'
+      'held'
+      'cart';
+  }
+
+  .checkout--cockpit .checkout__body {
+    grid-template-columns: 1fr;
+  }
+
+  .checkout--cockpit .checkout-dock {
+    position: static;
+  }
+}

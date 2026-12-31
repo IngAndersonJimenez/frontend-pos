@@ -1,4 +1,4 @@
-import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, HostListener, ViewChild, effect, inject } from '@angular/core';
+import { AfterViewInit, ChangeDetectorRef, Component, DestroyRef, HostListener, ViewChild, effect, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -17,6 +17,7 @@ import {
   ElectronicBuyerDraft,
   ElectronicBuyerForm,
 } from '../components/electronic-buyer-form/electronic-buyer-form';
+import { CheckoutLayoutMode, LayoutSwitcher } from '../components/layout-switcher/layout-switcher';
 import { SaleCart } from '../components/sale-cart/sale-cart';
 import {
   CartLine,
@@ -44,9 +45,9 @@ export interface PaymentDraftRow {
 
 @Component({
   selector: 'app-checkout',
-  imports: [BarcodeReader, CustomerPicker, ElectronicBuyerForm, SaleCart, ConfirmDialog, RouterLink, FormsModule, DatePipe],
+  imports: [BarcodeReader, CustomerPicker, ElectronicBuyerForm, LayoutSwitcher, SaleCart, ConfirmDialog, RouterLink, FormsModule, DatePipe],
   templateUrl: './checkout.html',
-  styleUrl: './checkout.scss',
+  styleUrls: ['./checkout.scss', './checkout-layouts.scss'],
 })
 export class Checkout implements AfterViewInit {
   protected readonly posSession = inject(PosSession);
@@ -60,6 +61,39 @@ export class Checkout implements AfterViewInit {
   private readonly destroyRef = inject(DestroyRef);
   @ViewChild(BarcodeReader) protected reader?: BarcodeReader;
   private companyInfo: Empresa | null = null;
+  protected readonly layoutMode = signal<CheckoutLayoutMode>(this.readLayoutMode());
+
+  protected setLayoutMode(mode: CheckoutLayoutMode): void {
+    this.layoutMode.set(mode);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(this.layoutStorageKey(), mode);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    if (this.canOperateRegister) {
+      queueMicrotask(() => this.reader?.focus());
+    }
+  }
+
+  private layoutStorageKey(): string {
+    const idUser = this.authSession.session()?.idUser;
+    return `supermarket-pos.checkout-layout.${idUser ?? 'default'}`;
+  }
+
+  private readLayoutMode(): CheckoutLayoutMode {
+    if (typeof window === 'undefined') return 'classic';
+    try {
+      const saved = window.localStorage.getItem(this.layoutStorageKey());
+      if (saved === 'classic' || saved === 'modern' || saved === 'cockpit') {
+        return saved;
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return 'classic';
+  }
 
   protected get sessionRequiresPriorClose(): boolean {
     return this.posSession.isOverdue(this.posSession.current()?.session);
