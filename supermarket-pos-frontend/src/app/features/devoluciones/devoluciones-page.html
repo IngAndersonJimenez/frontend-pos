@@ -5,7 +5,10 @@
         <button class="btn-back" type="button" [disabled]="saving()" (click)="closeCreate()">← Volver a devoluciones</button>
         <p class="eyebrow">Devolución de clientes</p>
         <h1 id="dev-title">Nueva devolución de venta</h1>
-        <p class="subtitle">Selecciona los productos devueltos, su estado (vendible o merma) y si se reintegra efectivo desde caja.</p>
+        <p class="subtitle">
+          Selecciona los productos devueltos, su estado (vendible o merma) y si se reintegra efectivo desde caja.
+          <a href="https://landing.codevisonpos.com/ayuda/devoluciones-anulaciones" target="_blank" rel="noopener noreferrer">? Ver guía</a>
+        </p>
       </div>
     </header>
 
@@ -241,7 +244,12 @@
     </header>
 
     @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
-    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">
+        {{ error() }}
+        <button class="link-btn" type="button" (click)="loadSaleReturns(0); loadPurchaseReturns(0)">Reintentar</button>
+      </p>
+    }
 
     <div class="tabs" role="tablist">
       <button type="button" class="tab-pill" [class.tab-pill--active]="activeTab() === 'VENTAS'" (click)="switchTab('VENTAS')">

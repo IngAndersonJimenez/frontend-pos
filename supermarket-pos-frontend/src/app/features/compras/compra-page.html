@@ -27,7 +27,10 @@
       <p class="alert alert--ok" role="status">{{ notice() }}</p>
     }
     @if (error()) {
-      <p class="alert alert--error" role="alert">{{ error() }}</p>
+      <p class="alert alert--error" role="alert">
+        {{ error() }}
+        <button class="link-btn" type="button" (click)="load(page())">Reintentar</button>
+      </p>
     }
 
     <section class="card">
@@ -143,7 +146,7 @@
       <p class="alert alert--error" role="alert">{{ error() }}</p>
     }
 
-    <form class="editor-layout" (ngSubmit)="submitDraft()">
+    <form class="editor-layout" (ngSubmit)="submitDraft()" novalidate>
       @if (xmlPreview(); as xml) {
         <section class="xml-banner">
           <div class="xml-banner__top">
@@ -381,7 +384,7 @@
           </div>
           <button class="modal__close" type="button" [disabled]="saving()" (click)="closePostModal()">×</button>
         </header>
-        <form class="modal__body" (ngSubmit)="confirmPost()">
+        <form class="modal__body" (ngSubmit)="confirmPost()" novalidate>
           <p class="subtitle">
             Al contabilizar por <strong>{{ money(target.total) }}</strong>, las unidades ingresarán a la bodega seleccionada, se recalculará el costo promedio y se creará la cuenta por pagar al proveedor.
           </p>

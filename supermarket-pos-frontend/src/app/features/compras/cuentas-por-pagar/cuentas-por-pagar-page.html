@@ -26,7 +26,10 @@
       <p class="alert alert--ok" role="status">{{ notice() }}</p>
     }
     @if (error()) {
-      <p class="alert alert--error" role="alert">{{ error() }}</p>
+      <p class="alert alert--error" role="alert">
+        {{ error() }}
+        <button class="link-btn" type="button" (click)="load(0)">Reintentar</button>
+      </p>
     }
 
     <div class="kpi-grid kpi-grid--3">
@@ -177,7 +180,10 @@
       <div>
         <p class="eyebrow">Control financiero · Abastecimiento</p>
         <h1 id="cxp-title">Cuentas por pagar</h1>
-        <p class="subtitle">Consulta facturas de proveedores pendientes o vencidas, registra abonos parciales/totales y reversa pagos erróneos.</p>
+        <p class="subtitle">
+          Consulta facturas de proveedores pendientes o vencidas, registra abonos parciales/totales y reversa pagos erróneos.
+          <a href="https://landing.codevisonpos.com/ayuda/cuentas-por-pagar" target="_blank" rel="noopener noreferrer">? Ver guía</a>
+        </p>
       </div>
       <a class="btn btn--secondary" routerLink="/compras">Ir a Compras</a>
     </header>
@@ -186,7 +192,10 @@
       <p class="alert alert--ok" role="status">{{ notice() }}</p>
     }
     @if (error()) {
-      <p class="alert alert--error" role="alert">{{ error() }}</p>
+      <p class="alert alert--error" role="alert">
+        {{ error() }}
+        <button class="link-btn" type="button" (click)="load(0)">Reintentar</button>
+      </p>
     }
 
     <div class="kpi-grid">

@@ -8,6 +8,14 @@
       </p>
     </div>
     <div class="header-actions">
+      <a
+        class="btn btn--secondary"
+        href="https://landing.codevisonpos.com/ayuda/modulo-gastos"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Ver guía del módulo de gastos"
+        >? Ayuda</a
+      >
       <button type="button" class="btn btn--secondary" (click)="openCategories()">
         Categorías
       </button>
@@ -24,7 +32,10 @@
     <p class="alert alert--ok" role="status">{{ notice() }}</p>
   }
   @if (error() && !formOpen() && !cancelTarget() && !categoriesOpen()) {
-    <p class="alert alert--error" role="alert">{{ error() }}</p>
+    <p class="alert alert--error" role="alert">
+      {{ error() }}
+      <button class="link-btn" type="button" (click)="refreshAll(0)">Reintentar</button>
+    </p>
   }
 
   <div class="kpi-grid">
@@ -272,7 +283,7 @@
           </p>
         }
 
-        <form class="form-grid" (ngSubmit)="submitForm()">
+        <form class="form-grid" (ngSubmit)="submitForm()" novalidate>
           <label>
             Fecha del gasto *
             <input type="date" name="formFecha" required [(ngModel)]="formFecha" />

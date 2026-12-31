@@ -5,7 +5,10 @@
         <button class="btn-back" type="button" [disabled]="saving()" (click)="closeForm()">← Volver a promociones</button>
         <p class="eyebrow">Motor comercial · Descuentos automáticos</p>
         <h1 id="promo-title">{{ editingId ? 'Editar promoción' : 'Nueva promoción' }}</h1>
-        <p class="subtitle">Las promociones activas y vigentes se evalúan y aplican automáticamente al cotizar y cobrar en caja.</p>
+        <p class="subtitle">
+          Las promociones activas y vigentes se evalúan y aplican automáticamente al cotizar y cobrar en caja.
+          <a href="https://landing.codevisonpos.com/ayuda/promociones-descuentos" target="_blank" rel="noopener noreferrer">? Ver guía</a>
+        </p>
       </div>
     </header>
 
@@ -90,7 +93,12 @@
     </header>
 
     @if (notice()) { <p class="alert alert--ok" role="status">{{ notice() }}</p> }
-    @if (error()) { <p class="alert alert--error" role="alert">{{ error() }}</p> }
+    @if (error()) {
+      <p class="alert alert--error" role="alert">
+        {{ error() }}
+        <button class="link-btn" type="button" (click)="load(0)">Reintentar</button>
+      </p>
+    }
 
     <section class="card">
       <div class="tabs" role="tablist">
