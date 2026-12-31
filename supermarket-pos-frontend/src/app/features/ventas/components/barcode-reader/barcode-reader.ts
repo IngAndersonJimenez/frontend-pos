@@ -9,8 +9,11 @@ import { ProductSuggestion } from '../../models/pos.models';
   imports: [FormsModule],
   template: `
     <div class="scan">
-      <form class="scan-field" (ngSubmit)="submitCode()">
-        <label for="barcode">Código de barras o SKU</label>
+      <form class="scan-field scan-field--primary" (ngSubmit)="submitCode()">
+        <label for="barcode">
+          <span>Código de barras o SKU</span>
+          <span class="scan-hint">Enter para agregar</span>
+        </label>
         <input #codeInput id="barcode" name="barcode" [(ngModel)]="code" autocomplete="off" autocapitalize="off"
           placeholder="Escanea o escribe un código" [disabled]="disabled" (keydown.escape)="clearCode()" />
       </form>
@@ -34,19 +37,20 @@ import { ProductSuggestion } from '../../models/pos.models';
           </div>
         }
       </form>
-      <small>Presiona Enter para buscar por código, SKU o nombre.</small>
     </div>
   `,
   styles: [`
     :host { display:block; }
-    .scan { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem .8rem; }
-    .scan-field { position:relative; display:grid; gap:.45rem; }
-    label { font-weight:650; }
-    input { width:100%; min-width:0; height:3.25rem; padding:0 .95rem; border:2px solid var(--color-primary); border-radius:var(--radius-control); outline-color:var(--color-focus); font-size:1.05rem; }
-    small { color:var(--color-text-secondary); }
-    .suggestions { position:absolute; z-index:10; top:100%; right:0; left:0; overflow:hidden; margin-top:.25rem; border:1px solid var(--color-border-strong); border-radius:.55rem; background:var(--color-surface); box-shadow:0 10px 22px rgb(20 65 45 / 14%); }
+    .scan { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:.65rem .9rem; align-items:end; }
+    .scan-field { position:relative; display:grid; gap:.32rem; }
+    label { display:flex; align-items:center; justify-content:space-between; gap:.5rem; color:var(--color-brand-900,#17324d); font-size:.76rem; font-weight:700; }
+    .scan-hint { color:var(--color-primary,#0f766e); font-size:.7rem; font-weight:600; }
+    input { width:100%; min-width:0; height:2.85rem; padding:0 .9rem; border:1px solid var(--color-border-strong,#cbd5e1); border-radius:var(--radius-control,.65rem); background:#f8fafc; color:var(--color-text-primary,#172b4d); font-size:.95rem; outline:none; transition:border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease; }
+    input:focus { border-color:var(--color-primary,#0f766e); background:#fff; box-shadow:0 0 0 3px rgb(15 118 110 / 14%); }
+    .scan-field--primary input { border:2px solid var(--color-primary,#0f766e); background:#fff; box-shadow:0 0 0 3px rgb(15 118 110 / 8%); }
+    .suggestions { position:absolute; z-index:10; top:100%; right:0; left:0; overflow:hidden; margin-top:.25rem; border:1px solid var(--color-border-strong); border-radius:.6rem; background:var(--color-surface); box-shadow:0 12px 24px rgb(23 50 77 / 14%); }
     .suggestion { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.15rem .6rem; width:100%; padding:.65rem .75rem; border:0; border-bottom:1px solid var(--color-border-subtle); background:transparent; color:var(--color-text-primary); text-align:left; cursor:pointer; }
-    .suggestion:last-child { border-bottom:0; }.suggestion:hover,.suggestion--active { background:var(--color-primary-soft); }.suggestion__name,.suggestion__meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.suggestion__name { font-size:.8rem; font-weight:700; }.suggestion__meta { color:var(--color-text-secondary); font-size:.68rem; }.suggestion__price { grid-column:2; grid-row:1 / span 2; align-self:center; color:var(--color-primary); font-size:.75rem; }.suggestion-state { margin:0; padding:.75rem; color:var(--color-text-secondary); font-size:.72rem; }.suggestion-state--error { color:var(--color-danger); }
+    .suggestion:last-child { border-bottom:0; }.suggestion:hover,.suggestion--active { background:var(--color-primary-soft); }.suggestion__name,.suggestion__meta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.suggestion__name { font-size:.8rem; font-weight:700; }.suggestion__meta { color:var(--color-text-secondary); font-size:.68rem; font-variant-numeric:tabular-nums; }.suggestion__price { grid-column:2; grid-row:1 / span 2; align-self:center; color:var(--color-primary); font-size:.78rem; font-variant-numeric:tabular-nums; }.suggestion-state { margin:0; padding:.75rem; color:var(--color-text-secondary); font-size:.72rem; }.suggestion-state--error { color:var(--color-danger); }
     @media(max-width:680px) { .scan { grid-template-columns:1fr; } }
   `],
 })
