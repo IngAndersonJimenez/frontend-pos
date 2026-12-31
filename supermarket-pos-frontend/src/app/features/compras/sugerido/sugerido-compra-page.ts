@@ -44,6 +44,8 @@ export class SugeridoCompraPage implements OnInit {
   protected readonly saving = signal(false);
   protected readonly error = signal('');
   protected readonly notice = signal('');
+  protected readonly calcStatus = signal<'idle' | 'loading' | 'success' | 'error'>('idle');
+  protected readonly calcSummary = signal('');
 
   // Filters
   protected bodegaId: number | null = null;
@@ -54,13 +56,26 @@ export class SugeridoCompraPage implements OnInit {
   protected claseAbc: ClaseAbc | '' = '';
   protected soloReponer = true;
   protected prioridad: PrioridadSugerido | '' = '';
-  protected q = '';
+  protected readonly skuFiltro = signal('');
+  protected readonly descripcionFiltro = signal('');
 
   // Selection map: productoId -> selected item
   protected readonly selectedIds = signal<Set<number>>(new Set());
 
+  protected readonly filteredItems = computed(() => {
+    const items = this.resultado()?.items ?? [];
+    const sku = this.skuFiltro().trim().toLowerCase();
+    const desc = this.descripcionFiltro().trim().toLowerCase();
+    if (!sku && !desc) return items;
+    return items.filter((item) => {
+      const okSku = !sku || item.sku.toLowerCase().includes(sku);
+      const okDesc = !desc || item.descripcion.toLowerCase().includes(desc);
+      return okSku && okDesc;
+    });
+  });
+
   protected readonly selectableItems = computed(() =>
-    (this.resultado()?.items ?? []).filter(
+    this.filteredItems().filter(
       (i) => i.cantidadSugeridaPresentacion > 0 && i.proveedorId !== null,
     ),
   );
@@ -125,9 +140,14 @@ export class SugeridoCompraPage implements OnInit {
   protected calcular(): void {
     if (!this.bodegaId) {
       this.error.set('Selecciona una bodega para calcular el sugerido.');
+      this.calcStatus.set('error');
+      this.calcSummary.set('No hay una bodega seleccionada.');
       return;
     }
+    const startedAt = performance.now();
     this.loading.set(true);
+    this.calcStatus.set('loading');
+    this.calcSummary.set('Analizando ventas históricas, stock en tránsito y clasificación ABC...');
     this.error.set('');
     this.notice.set('');
     this.selectedIds.set(new Set());
@@ -142,19 +162,33 @@ export class SugeridoCompraPage implements OnInit {
         claseAbc: this.claseAbc,
         soloReponer: this.soloReponer,
         prioridad: this.prioridad,
-        q: this.q,
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          const elapsedMs = Math.max(1, Math.round(performance.now() - startedAt));
+          const now = new Date();
+          const hhmmss = now.toLocaleTimeString('es-CO', { hour12: false });
           this.resultado.set(res);
           this.loading.set(false);
+          this.calcStatus.set('success');
+          this.calcSummary.set(
+            `Cálculo completado a las ${hhmmss} (${elapsedMs} ms): ${res.totalEvaluados} producto(s) evaluado(s), ${res.items.length} mostrado(s).`,
+          );
         },
         error: (err) => {
-          this.error.set(httpErrorMessage(err, 'No fue posible calcular el sugerido de compras.'));
+          const msg = httpErrorMessage(err, 'No fue posible calcular el sugerido de compras.');
+          this.error.set(msg);
           this.loading.set(false);
+          this.calcStatus.set('error');
+          this.calcSummary.set(msg);
         },
       });
+  }
+
+  protected limpiarFiltrosTexto(): void {
+    this.skuFiltro.set('');
+    this.descripcionFiltro.set('');
   }
 
   protected toggleSelectAll(): void {

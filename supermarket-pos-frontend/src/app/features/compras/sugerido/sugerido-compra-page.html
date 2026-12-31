@@ -103,9 +103,28 @@
         </select>
       </label>
 
-      <label class="filters__search">
-        Buscar producto
-        <input type="text" [(ngModel)]="q" name="q" placeholder="SKU o descripción..." (keyup.enter)="calcular()" />
+      <label>
+        SKU
+        <input
+          type="text"
+          [ngModel]="skuFiltro()"
+          (ngModelChange)="skuFiltro.set($event)"
+          name="skuFiltro"
+          placeholder="Ej. 1015..."
+          autocomplete="off"
+        />
+      </label>
+
+      <label>
+        Descripción del producto
+        <input
+          type="text"
+          [ngModel]="descripcionFiltro()"
+          (ngModelChange)="descripcionFiltro.set($event)"
+          name="descripcionFiltro"
+          placeholder="Escribe para filtrar..."
+          autocomplete="off"
+        />
       </label>
 
       <label class="filters__check">
@@ -114,9 +133,29 @@
       </label>
 
       <button class="btn btn--primary" type="button" [disabled]="loading() || !bodegaId" (click)="calcular()">
-        {{ loading() ? 'Calculando...' : 'Calcular sugerido' }}
+        @if (loading()) {
+          <span class="spinner" aria-hidden="true"></span>
+          Calculando...
+        } @else {
+          Calcular sugerido
+        }
       </button>
     </div>
+
+    @if (calcStatus() === 'loading') {
+      <div class="calc-status calc-status--loading" role="status" aria-live="polite">
+        <span class="spinner spinner--dark" aria-hidden="true"></span>
+        <span>{{ calcSummary() }}</span>
+      </div>
+    } @else if (calcStatus() === 'success') {
+      <div class="calc-status calc-status--ok" role="status" aria-live="polite">
+        <span>✓ {{ calcSummary() }}</span>
+      </div>
+    } @else if (calcStatus() === 'error') {
+      <div class="calc-status calc-status--error" role="alert">
+        <span>✕ {{ calcSummary() }}</span>
+      </div>
+    }
   </section>
 
   @if (resultado(); as res) {
@@ -169,9 +208,12 @@
 
     <section class="card">
       <div class="card__head">
-        <h2>Detalle de sugeridos ({{ res.items.length }})</h2>
+        <h2>Detalle de sugeridos ({{ filteredItems().length }} de {{ res.items.length }})</h2>
+        @if (skuFiltro() || descripcionFiltro()) {
+          <button type="button" class="link-btn" (click)="limpiarFiltrosTexto()">Limpiar filtros de texto</button>
+        }
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap" [class.table-wrap--loading]="loading()">
         <table>
           <thead>
             <tr>
@@ -197,12 +239,12 @@
             </tr>
           </thead>
           <tbody>
-            @if (res.items.length === 0) {
+            @if (filteredItems().length === 0) {
               <tr>
                 <td colspan="11" class="empty">No hay productos que coincidan con los filtros seleccionados.</td>
               </tr>
             } @else {
-              @for (item of res.items; track item.productoId) {
+              @for (item of filteredItems(); track item.productoId) {
                 <tr [class.row--critico]="item.prioridad === 'CRITICO'">
                   <td class="col-check">
                     <input
