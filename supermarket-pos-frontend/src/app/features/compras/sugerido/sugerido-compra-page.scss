@@ -32,6 +32,23 @@
 .filters__check { display: flex !important; align-items: center; gap: 0.45rem; min-height: 2.4rem; font-weight: 600; cursor: pointer; }
 .filters__check input { width: auto; min-height: auto; }
 
+.scenario-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.scenario-card {
+  display: grid;
+  gap: 0.2rem;
+  text-align: left;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.scenario-card:hover { border-color: var(--color-primary); background: #f8fafc; }
+.scenario-card--active { border-color: var(--color-primary); background: #eff6ff; box-shadow: 0 0 0 1px var(--color-primary); }
+.scenario-card span { font-size: 0.76rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-secondary); }
+.scenario-card strong { font-size: 1.25rem; color: var(--color-text-primary); }
+.scenario-card small { font-size: 0.74rem; color: var(--color-text-tertiary); }
+
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.85rem; }
 .kpi { display: grid; gap: 0.2rem; padding: 0.95rem 1.1rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
 .kpi span { font-size: 0.78rem; font-weight: 600; color: var(--color-text-secondary); }
@@ -65,6 +82,7 @@ th { font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.04em; colo
 .col-check { width: 2.2rem; text-align: center; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.76rem; }
+.qty-input { width: 5rem; min-height: 2rem; padding: 0.25rem 0.45rem; border: 1px solid var(--color-border); border-radius: var(--radius-control); text-align: right; font: inherit; font-weight: 700; }
 .prod-name { font-weight: 600; color: var(--color-text-primary); }
 .row--critico td { background: #fff9f9; }
 .empty { text-align: center; padding: 1.5rem; color: var(--color-text-secondary); }

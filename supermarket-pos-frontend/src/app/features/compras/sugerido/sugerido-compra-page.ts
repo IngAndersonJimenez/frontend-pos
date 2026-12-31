@@ -18,6 +18,7 @@ import {
   PrioridadSugerido,
   SugeridoCompraItem,
   SugeridoCompraResponse,
+  TipoSugerido,
 } from './sugerido-compra.model';
 
 @Component({
@@ -53,14 +54,17 @@ export class SugeridoCompraPage implements OnInit {
   protected mesesHistorial = 6;
   protected diasCobertura = 30;
   protected nivelServicioZ = 1.645;
+  protected modoServicio: 'ABC' | '1.28' | '1.645' | '2.33' = 'ABC';
+  protected tipoSugerido: TipoSugerido = 'INTERMEDIO';
   protected claseAbc: ClaseAbc | '' = '';
   protected soloReponer = true;
   protected prioridad: PrioridadSugerido | '' = '';
   protected readonly skuFiltro = signal('');
   protected readonly descripcionFiltro = signal('');
 
-  // Selection map: productoId -> selected item
+  // Selection map: productoId -> selected item, plus manual quantity overrides
   protected readonly selectedIds = signal<Set<number>>(new Set());
+  protected readonly cantidadesEditadas = signal<Record<number, number>>({});
 
   protected readonly filteredItems = computed(() => {
     const items = this.resultado()?.items ?? [];
@@ -75,20 +79,18 @@ export class SugeridoCompraPage implements OnInit {
   });
 
   protected readonly selectableItems = computed(() =>
-    this.filteredItems().filter(
-      (i) => i.cantidadSugeridaPresentacion > 0 && i.proveedorId !== null,
-    ),
+    this.filteredItems().filter((i) => i.proveedorId !== null),
   );
 
   protected readonly selectedItems = computed(() => {
     const ids = this.selectedIds();
     return (this.resultado()?.items ?? []).filter(
-      (i) => ids.has(i.productoId) && i.cantidadSugeridaPresentacion > 0 && i.proveedorId !== null,
+      (i) => ids.has(i.productoId) && i.proveedorId !== null,
     );
   });
 
   protected readonly selectedTotal = computed(() =>
-    this.selectedItems().reduce((sum, i) => sum + i.costoTotalEstimado, 0),
+    this.selectedItems().reduce((sum, i) => sum + this.costoLineaEfectivo(i), 0),
   );
 
   protected readonly allSelected = computed(() => {
@@ -151,6 +153,11 @@ export class SugeridoCompraPage implements OnInit {
     this.error.set('');
     this.notice.set('');
     this.selectedIds.set(new Set());
+    this.cantidadesEditadas.set({});
+
+    const usarZPorAbc = this.modoServicio === 'ABC';
+    const zManual = usarZPorAbc ? 1.645 : Number(this.modoServicio);
+    this.nivelServicioZ = zManual;
 
     this.api
       .calcular({
@@ -158,7 +165,9 @@ export class SugeridoCompraPage implements OnInit {
         proveedorId: this.proveedorId,
         mesesHistorial: this.mesesHistorial,
         diasCobertura: this.diasCobertura,
-        nivelServicioZ: this.nivelServicioZ,
+        nivelServicioZ: zManual,
+        usarZPorAbc,
+        tipoSugerido: this.tipoSugerido,
         claseAbc: this.claseAbc,
         soloReponer: this.soloReponer,
         prioridad: this.prioridad,
@@ -199,8 +208,28 @@ export class SugeridoCompraPage implements OnInit {
     }
   }
 
+  protected cantidadEfectiva(item: SugeridoCompraItem): number {
+    const override = this.cantidadesEditadas()[item.productoId];
+    return override !== undefined ? override : item.cantidadSugeridaPresentacion;
+  }
+
+  protected costoLineaEfectivo(item: SugeridoCompraItem): number {
+    return this.cantidadEfectiva(item) * item.costoReferenciaUnitario;
+  }
+
+  protected actualizarCantidad(item: SugeridoCompraItem, raw: number | string): void {
+    const parsed = Number(raw);
+    const val = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    this.cantidadesEditadas.update((prev) => ({ ...prev, [item.productoId]: val }));
+    if (val > 0 && item.proveedorId !== null && !this.selectedIds().has(item.productoId)) {
+      const next = new Set(this.selectedIds());
+      next.add(item.productoId);
+      this.selectedIds.set(next);
+    }
+  }
+
   protected toggleItem(item: SugeridoCompraItem): void {
-    if (item.cantidadSugeridaPresentacion <= 0 || item.proveedorId === null) return;
+    if (item.proveedorId === null) return;
     const next = new Set(this.selectedIds());
     if (next.has(item.productoId)) {
       next.delete(item.productoId);
@@ -223,6 +252,11 @@ export class SugeridoCompraPage implements OnInit {
   protected crearBorradores(): void {
     const seleccion = this.selectedItems();
     if (!this.bodegaId || seleccion.length === 0) return;
+    const invalidas = seleccion.filter((i) => this.cantidadEfectiva(i) <= 0);
+    if (invalidas.length > 0) {
+      this.error.set('Ingresa una cantidad mayor que 0 para todos los productos seleccionados antes de crear borradores.');
+      return;
+    }
 
     this.saving.set(true);
     this.error.set('');
@@ -235,7 +269,7 @@ export class SugeridoCompraPage implements OnInit {
           productoId: i.productoId,
           proveedorId: i.proveedorId!,
           presentacionId: i.presentacionId,
-          cantidadPresentacion: i.cantidadSugeridaPresentacion,
+          cantidadPresentacion: this.cantidadEfectiva(i),
           costoUnitarioPresentacion: i.costoReferenciaUnitario,
         })),
       })
@@ -258,6 +292,11 @@ export class SugeridoCompraPage implements OnInit {
   protected crearOrdenes(): void {
     const seleccion = this.selectedItems();
     if (!this.bodegaId || seleccion.length === 0) return;
+    const invalidas = seleccion.filter((i) => this.cantidadEfectiva(i) <= 0);
+    if (invalidas.length > 0) {
+      this.error.set('Ingresa una cantidad mayor que 0 para todos los productos seleccionados antes de crear órdenes.');
+      return;
+    }
 
     this.saving.set(true);
     this.error.set('');
@@ -270,7 +309,7 @@ export class SugeridoCompraPage implements OnInit {
           productoId: i.productoId,
           proveedorId: i.proveedorId!,
           presentacionId: i.presentacionId,
-          cantidadPresentacion: i.cantidadSugeridaPresentacion,
+          cantidadPresentacion: this.cantidadEfectiva(i),
           costoUnitarioPresentacion: i.costoReferenciaUnitario,
         })),
       })
@@ -288,6 +327,23 @@ export class SugeridoCompraPage implements OnInit {
           this.error.set(httpErrorMessage(err, 'No fue posible crear las órdenes de compra.'));
         },
       });
+  }
+
+  protected seleccionarEscenario(tipo: TipoSugerido): void {
+    if (this.tipoSugerido === tipo) return;
+    this.tipoSugerido = tipo;
+    this.calcular();
+  }
+
+  protected escenarioLabel(tipo: TipoSugerido): string {
+    switch (tipo) {
+      case 'MINIMO':
+        return 'Mínimo';
+      case 'TOTAL':
+        return 'Total (+25%)';
+      default:
+        return 'Intermedio';
+    }
   }
 
   protected prioridadLabel(p: PrioridadSugerido): string {

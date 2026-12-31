@@ -22,6 +22,7 @@ export class SugeridoCompraApi {
     mesesHistorial?: number;
     diasCobertura?: number;
     nivelServicioZ?: number;
+    usarZPorAbc?: boolean;
     tipoSugerido?: TipoSugerido;
     claseAbc?: ClaseAbc | '';
     soloReponer?: boolean;
@@ -34,6 +35,9 @@ export class SugeridoCompraApi {
     if (filters.diasCobertura) params = params.set('diasCobertura', filters.diasCobertura);
     if (filters.nivelServicioZ !== undefined && filters.nivelServicioZ !== null) {
       params = params.set('nivelServicioZ', filters.nivelServicioZ);
+    }
+    if (filters.usarZPorAbc !== undefined) {
+      params = params.set('usarZPorAbc', filters.usarZPorAbc);
     }
     if (filters.tipoSugerido) params = params.set('tipoSugerido', filters.tipoSugerido);
     if (filters.claseAbc) params = params.set('claseAbc', filters.claseAbc);
