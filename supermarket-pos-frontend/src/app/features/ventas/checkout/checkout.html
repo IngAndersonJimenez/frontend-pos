@@ -1,8 +1,10 @@
 <section class="checkout" aria-labelledby="checkout-title">
   <header class="checkout__header">
     <div class="checkout__title">
-      <p class="eyebrow">Punto de venta</p>
-      <h1 id="checkout-title">Caja registradora</h1>
+      <div class="checkout__title-row">
+        <h1 id="checkout-title">Caja registradora</h1>
+        <span class="eyebrow">Punto de venta</span>
+      </div>
       <p>
         Escanea productos para agregarlos y mantén el foco en el lector.
         <a href="https://landing.codevisonpos.com/ayuda/realizar-venta-pos" target="_blank" rel="noopener noreferrer">? Guía rápida</a>
@@ -10,19 +12,27 @@
     </div>
 
     <div class="checkout__session-summary" aria-label="Información de sesión de caja">
+      <span
+        class="session-indicator"
+        [class.session-indicator--open]="canOperateRegister"
+      >
+        <span class="session-indicator__dot" aria-hidden="true"></span>
+        {{ sessionRequiresPriorClose ? 'Cierre pendiente' : (posSession.current()?.session?.estado || 'Sesión pendiente') }}
+      </span>
+      <span class="checkout__session-divider" aria-hidden="true"></span>
       <div class="checkout__session-copy">
-        <strong>Sesión de caja</strong>
         @if (posSession.current(); as state) {
-          <span>Caja {{ state.session.codigoCaja }} · #{{ state.session.cajaId }}</span>
+          <strong>Caja {{ state.session.codigoCaja }} · #{{ state.session.cajaId }}</strong>
           <span>
-            Sucursal #{{ state.session.sucursalId }} · Sesión #{{ state.session.id }}
+            Suc. #{{ state.session.sucursalId }} · Sesión #{{ state.session.id }}
             @if (state.warehouseId) {
-              · Bodega #{{ state.warehouseId }}
+              · Bod. #{{ state.warehouseId }}
             } @else {
               · Sin bodega
             }
           </span>
         } @else {
+          <strong>Sesión de caja</strong>
           <span>No hay una sesión activa</span>
         }
       </div>
@@ -32,14 +42,7 @@
     </div>
 
     <div class="checkout__header-actions">
-      <span
-        class="session-indicator"
-        [class.session-indicator--open]="canOperateRegister"
-      >
-        <span class="session-indicator__dot" aria-hidden="true"></span>
-        {{ sessionRequiresPriorClose ? 'Cierre pendiente' : (posSession.current()?.session?.estado || 'Sesión pendiente') }}
-      </span>
-      <a class="focus-button" routerLink="/ventas/historial" style="text-decoration:none">
+      <a class="history-button" routerLink="/ventas/historial">
         Historial
       </a>
       <button
@@ -128,13 +131,6 @@
       }
 
       <section class="scan-card" aria-label="Registro de productos">
-        <div class="section-heading">
-          <span class="section-icon section-icon--scan" aria-hidden="true">↳</span>
-          <div>
-            <h2>Agregar productos</h2>
-            <p>Lee un código de barras, ingresa un SKU o busca por nombre</p>
-          </div>
-        </div>
         <app-barcode-reader
           #reader
           [disabled]="!canOperateRegister"
@@ -174,18 +170,16 @@
       </section>
 
       @if (heldSales.items().length) {
-        <section class="scan-card" aria-label="Ventas en espera">
-          <div class="payments-section__head">
-            <h3>Ventas en espera ({{ heldSales.items().length }})</h3>
-          </div>
-          <div class="payment-rows" style="margin-top:.5rem">
+        <section class="held-bar" aria-label="Ventas en espera">
+          <span class="held-bar__title">Ventas en espera ({{ heldSales.items().length }}):</span>
+          <div class="held-bar__list">
             @for (held of heldSales.items(); track held.id) {
-              <div class="payment-balance payment-balance--ok">
-                <span><strong>{{ held.label }}</strong> · {{ held.unitCount }} uds · {{ money(held.estimatedTotal) }}</span>
-                <span class="payment-row__actions">
-                  <button class="link-action" type="button" (click)="resumeHeldSale(held.id)">Retomar</button>
-                  <button class="remove-payment" type="button" aria-label="Descartar venta en espera" (click)="discardHeldSale(held.id)">×</button>
+              <div class="held-chip">
+                <span class="held-chip__meta">
+                  <strong>{{ held.label }}</strong> · {{ held.unitCount }} uds · {{ money(held.estimatedTotal) }}
                 </span>
+                <button class="link-action" type="button" (click)="resumeHeldSale(held.id)">Retomar</button>
+                <button class="remove-payment" type="button" aria-label="Descartar venta en espera" (click)="discardHeldSale(held.id)">×</button>
               </div>
             }
           </div>
@@ -204,39 +198,52 @@
   </div>
 
   <footer class="checkout-dock" aria-label="Resumen de la venta">
-    <div class="payment-row__actions">
+    <div class="dock-actions">
       <button class="clear-button" type="button" (click)="clearCart()" [disabled]="!lines.length">
         Vaciar
       </button>
-      <button class="modal-button modal-button--secondary" type="button" (click)="holdCurrentSale()" [disabled]="!lines.length">
+      <button class="pause-button" type="button" (click)="holdCurrentSale()" [disabled]="!lines.length">
         Pausar
       </button>
     </div>
-    <div class="dock-stat">
-      <span>Unidades</span><strong>{{ unitCount }}</strong>
+
+    <div class="dock-summary">
+      <div class="dock-stat">
+        <span>Unidades</span>
+        <strong>{{ unitCount }}</strong>
+      </div>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <div class="dock-total" [attr.title]="estimatedRoundingDiff > 0 ? 'Exacto fiscal: ' + money(estimatedTotal) + ' (redondeo efectivo $50)' : null">
+        <span>Estimado:</span>
+        <strong>{{ money(estimatedCashTotal) }}</strong>
+      </div>
     </div>
-    <div class="dock-total" [attr.title]="estimatedRoundingDiff > 0 ? 'Exacto fiscal: ' + money(estimatedTotal) + ' (redondeo efectivo $50)' : null">
-      <span>Estimado:</span><strong>{{ money(estimatedCashTotal) }}</strong>
+
+    <div class="dock-payment-group">
+      <label class="dock-paid">
+        <span>Valor pagado:</span>
+        <input type="number" min="0" step="50" [(ngModel)]="paidValue" placeholder="$ 0" />
+      </label>
+      <div
+        class="dock-change"
+        [class.dock-change--pending-box]="paidValue !== null && changeValue < 0"
+        [class.dock-change--ready]="paidValue !== null && changeValue >= 0 && lines.length > 0"
+      >
+        <span>Vueltas:</span>
+        <strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
+          paidValue === null ? '—' : money(changeValue)
+        }}</strong>
+      </div>
+      <button
+        class="checkout-button"
+        type="button"
+        [disabled]="!canFinalizeSale"
+        [attr.title]="!lines.length ? null : (!hasSufficientPaidValue ? 'Ingresa un valor pagado igual o superior al total estimado' : null)"
+        (click)="openCheckoutModal()"
+      >
+        Finalizar venta
+      </button>
     </div>
-    <label class="dock-paid">
-      <span>Valor pagado:</span>
-      <input type="number" min="0" step="50" [(ngModel)]="paidValue" placeholder="$ 0" />
-    </label>
-    <div class="dock-change">
-      <span>Vueltas:</span
-      ><strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
-        paidValue === null ? '—' : money(changeValue)
-      }}</strong>
-    </div>
-    <button
-      class="checkout-button"
-      type="button"
-      [disabled]="!canFinalizeSale"
-      [attr.title]="!lines.length ? null : (!hasSufficientPaidValue ? 'Ingresa un valor pagado igual o superior al total estimado' : null)"
-      (click)="openCheckoutModal()"
-    >
-      Finalizar venta
-    </button>
   </footer>
 
   @if (checkoutModalOpen) {
