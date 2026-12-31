@@ -244,8 +244,10 @@ export class CompraPage implements OnInit {
     this.error.set('');
     this.notice.set('');
 
-    this.compraApi
-      .importarXml(file)
+    const isPdf = file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf';
+    const request$ = isPdf ? this.compraApi.importarPdf(file) : this.compraApi.importarXml(file);
+
+    request$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (parsed) => {
