@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, ViewChild, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { FormActions } from '../../../shared/ui/form-actions/form-actions';
@@ -39,6 +39,7 @@ interface TaxRow extends ProductoImpuestoRequest {
 })
 export class ProductoForm implements OnChanges {
   @Input() record: Producto | null = null;
+  @ViewChild('errorBanner') private errorBanner?: ElementRef<HTMLElement>;
   @Input() processing = false;
   @Input() marcas: Marca[] = [];
   @Input() categorias: Categoria[] = [];
@@ -239,28 +240,35 @@ export class ProductoForm implements OnChanges {
     this.taxes.update((rows) => rows.filter((item) => item.uid !== uid));
   }
 
+  private failValidation(message: string): void {
+    this.validationError.set(message);
+    queueMicrotask(() => {
+      this.errorBanner?.nativeElement?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
   protected submit(): void {
     this.validationError.set('');
     const sku = this.sku.trim();
     const descripcion = this.descripcion.trim();
     if (!sku || sku.length > 60) {
-      this.validationError.set('El SKU es obligatorio (máximo 60 caracteres).');
+      this.failValidation('El SKU es obligatorio (máximo 60 caracteres).');
       return;
     }
     if (!descripcion || descripcion.length > 180) {
-      this.validationError.set('La descripción es obligatoria (máximo 180 caracteres).');
+      this.failValidation('La descripción es obligatoria (máximo 180 caracteres).');
       return;
     }
     if (!this.medidaInventarioId) {
-      this.validationError.set('Debes seleccionar una unidad de medida de inventario.');
+      this.failValidation('Debes seleccionar una unidad de medida de inventario.');
       return;
     }
     if (this.precioVenta !== null && Number(this.precioVenta) < 0) {
-      this.validationError.set('El precio de venta no puede ser negativo.');
+      this.failValidation('El precio de venta no puede ser negativo.');
       return;
     }
     if (this.gramosAzucar !== null && Number(this.gramosAzucar) < 0) {
-      this.validationError.set('Los gramos de azúcar no pueden ser negativos.');
+      this.failValidation('Los gramos de azúcar no pueden ser negativos.');
       return;
     }
 
@@ -268,7 +276,7 @@ export class ProductoForm implements OnChanges {
     for (const row of this.barcodes()) {
       const code = row.codigoBarras.trim();
       if (!code || code.length > 50 || !Number.isFinite(Number(row.factorConversion)) || Number(row.factorConversion) <= 0) {
-        this.validationError.set('Cada código de barras requiere un valor válido y factor de conversión mayor a 0.');
+        this.failValidation('Cada código de barras requiere un valor válido y factor de conversión mayor a 0.');
         return;
       }
       codigosBarras.push({
@@ -284,7 +292,7 @@ export class ProductoForm implements OnChanges {
     for (const row of this.presentations()) {
       const nombre = row.nombre.trim();
       if (!nombre || nombre.length > 80 || !row.medidaId || !Number.isFinite(Number(row.factorABase)) || Number(row.factorABase) <= 0) {
-        this.validationError.set('Cada presentación requiere nombre, medida y factor mayor a 0.');
+        this.failValidation('Cada presentación requiere nombre, medida y factor mayor a 0.');
         return;
       }
       presentaciones.push({
@@ -301,17 +309,17 @@ export class ProductoForm implements OnChanges {
     const seenTaxes = new Set<number>();
     for (const row of this.taxes()) {
       if (!row.impuestoId) {
-        this.validationError.set('Selecciona un impuesto válido en todas las filas.');
+        this.failValidation('Selecciona un impuesto válido en todas las filas.');
         return;
       }
       if (seenTaxes.has(Number(row.impuestoId))) {
-        this.validationError.set('No repitas el mismo impuesto en el producto.');
+        this.failValidation('No repitas el mismo impuesto en el producto.');
         return;
       }
       seenTaxes.add(Number(row.impuestoId));
       const fixedTax = this.isFixedTaxRow(row);
       if (fixedTax && row.valorEspecifico !== null && Number(row.valorEspecifico) < 0) {
-        this.validationError.set('El valor específico de un impuesto no puede ser negativo.');
+        this.failValidation('El valor específico de un impuesto no puede ser negativo.');
         return;
       }
       impuestosReq.push({

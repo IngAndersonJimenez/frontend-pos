@@ -6,6 +6,14 @@
       <p class="subtitle">Consulta saldos por bodega, registra ajustes de entrada/salida, revisa el Kardex y controla lotes por vencer.</p>
     </div>
     <div class="inv-header__actions">
+      <a
+        class="btn btn--secondary"
+        href="https://landing.codevisonpos.com/ayuda/inventario-lotes-vencimientos"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Ver guía de inventario, lotes y vencimientos"
+        >? Ayuda</a
+      >
       <button
         class="btn btn--secondary"
         type="button"
@@ -60,7 +68,10 @@
     <p class="alert alert--ok" role="status">{{ notice() }}</p>
   }
   @if (error()) {
-    <p class="alert alert--error" role="alert">{{ error() }}</p>
+    <p class="alert alert--error" role="alert">
+      {{ error() }}
+      <button class="link-btn" type="button" (click)="refreshAllForWarehouse()">Reintentar</button>
+    </p>
   }
 
   @if (selectedWarehouseId()) {

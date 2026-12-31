@@ -27,7 +27,7 @@ import { Bodega } from '../../../administracion/bodegas/bodega.model';
           <span>Efectivo esperado: {{ money(closedSession.efectivoEsperado) }}</span><span>Efectivo contado: {{ money(closedSession.efectivoContado) }}</span>
           <span>Diferencia: {{ money(closedSession.diferencia) }}</span></div>}
         <p class="hint">Selecciona una sucursal y su caja para abrir la sesión. La bodega es opcional para abrir la caja.</p>
-        <form class="form-grid" (ngSubmit)="open()">
+        <form class="form-grid" (ngSubmit)="open()" novalidate>
           <label>Sucursal
             <select name="branch" [(ngModel)]="selectedBranchId" (ngModelChange)="selectBranch($event)" [disabled]="loadingOptions">
               <option [ngValue]="null">{{ loadingOptions ? 'Cargando sucursales…' : 'Selecciona una sucursal' }}</option>
@@ -82,7 +82,7 @@ import { Bodega } from '../../../administracion/bodegas/bodega.model';
         @if (!sessionRequiresPriorClose) {
           <div class="movement-form">
             <h3>Movimiento de efectivo</h3>
-            <form class="form-grid" (ngSubmit)="addMovement()">
+            <form class="form-grid" (ngSubmit)="addMovement()" novalidate>
               <label>Tipo<select name="type" [(ngModel)]="movementType"><option>INGRESO</option><option>EGRESO</option><option>RETIRO</option></select></label>
               <label>Concepto<input name="concept" maxlength="150" [(ngModel)]="concept" required /></label>
               <label>Valor<input name="value" type="number" min="0.01" step="0.01" [(ngModel)]="movementValue" required /></label>
@@ -95,7 +95,7 @@ import { Bodega } from '../../../administracion/bodegas/bodega.model';
           <div class="table-wrap"><table><thead><tr><th>Hora</th><th>Concepto</th><th>Tipo</th><th class="number">Valor</th></tr></thead>
             <tbody>@for (item of movements; track item.id) {<tr><td>{{ item.fecha | date:'short' }}</td><td>{{ item.concepto }}</td><td>{{ item.tipo }}</td><td class="number">{{ money(item.valor) }}</td></tr>}</tbody></table></div>
         } @else { <p class="empty">No hay movimientos para mostrar.</p> }
-        <form class="close-form" (ngSubmit)="requestClose()"><label>Efectivo contado al cierre<input type="number" min="0" step="0.01" name="counted" [(ngModel)]="countedCash" required /></label>
+        <form class="close-form" (ngSubmit)="requestClose()" novalidate><label>Efectivo contado al cierre<input type="number" min="0" step="0.01" name="counted" [(ngModel)]="countedCash" required /></label>
           <button class="button button--danger" [disabled]="busy || countedCash === null">{{ busy ? 'Procesando…' : 'Cerrar caja' }}</button></form>
       }
       @if (notice) { <p class="notice-success" role="status">{{ notice }}</p> }
