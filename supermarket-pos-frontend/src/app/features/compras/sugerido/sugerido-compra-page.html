@@ -83,6 +83,16 @@
       </label>
 
       <label>
+        Clase ABC
+        <select [(ngModel)]="claseAbc" name="claseAbc" (ngModelChange)="calcular()">
+          <option value="">Todas (A/B/C)</option>
+          <option value="A">Clase A (80% ventas)</option>
+          <option value="B">Clase B (15% ventas)</option>
+          <option value="C">Clase C (5% / sin venta)</option>
+        </select>
+      </label>
+
+      <label>
         Prioridad
         <select [(ngModel)]="prioridad" name="prioridad">
           <option value="">Todas</option>
@@ -129,7 +139,7 @@
       <div class="kpi">
         <span>Selección actual</span>
         <strong>{{ selectedTotal() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
-        <small>{{ selectedItems().length }} líneas para borrador</small>
+        <small>{{ selectedItems().length }} líneas · ABC: {{ res.totalClaseA }}A / {{ res.totalClaseB }}B / {{ res.totalClaseC }}C</small>
       </div>
     </section>
 
@@ -175,6 +185,7 @@
                 />
               </th>
               <th>Producto</th>
+              <th>ABC</th>
               <th>Prioridad</th>
               <th>Proveedor</th>
               <th class="num">Stock</th>
@@ -188,7 +199,7 @@
           <tbody>
             @if (res.items.length === 0) {
               <tr>
-                <td colspan="10" class="empty">No hay productos que coincidan con los filtros seleccionados.</td>
+                <td colspan="11" class="empty">No hay productos que coincidan con los filtros seleccionados.</td>
               </tr>
             } @else {
               @for (item of res.items; track item.productoId) {
@@ -205,6 +216,17 @@
                   <td>
                     <div class="prod-name">{{ item.descripcion }}</div>
                     <div class="mono muted">{{ item.sku }} · {{ item.presentacionNombre }} (x{{ item.factorABase | number: '1.0-3' }})</div>
+                  </td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--danger]="item.claseAbc === 'A'"
+                      [class.pill--warn]="item.claseAbc === 'B'"
+                      [class.pill--muted]="item.claseAbc === 'C'"
+                    >
+                      {{ item.claseAbc }}
+                    </span>
+                    <div class="muted small">{{ item.participacionVentaPct | number: '1.0-1' }}%</div>
                   </td>
                   <td>
                     <span

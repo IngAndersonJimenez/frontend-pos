@@ -13,6 +13,7 @@ import { Proveedor } from '../../proveedores/proveedor.model';
 import { OrdenCompraApi } from '../ordenes/orden-compra-api';
 import { SugeridoCompraApi } from './sugerido-compra-api';
 import {
+  ClaseAbc,
   ConfianzaForecast,
   PrioridadSugerido,
   SugeridoCompraItem,
@@ -48,8 +49,9 @@ export class SugeridoCompraPage implements OnInit {
   protected bodegaId: number | null = null;
   protected proveedorId: number | null = null;
   protected mesesHistorial = 6;
-  protected diasCobertura = 15;
+  protected diasCobertura = 30;
   protected nivelServicioZ = 1.645;
+  protected claseAbc: ClaseAbc | '' = '';
   protected soloReponer = true;
   protected prioridad: PrioridadSugerido | '' = '';
   protected q = '';
@@ -137,6 +139,7 @@ export class SugeridoCompraPage implements OnInit {
         mesesHistorial: this.mesesHistorial,
         diasCobertura: this.diasCobertura,
         nivelServicioZ: this.nivelServicioZ,
+        claseAbc: this.claseAbc,
         soloReponer: this.soloReponer,
         prioridad: this.prioridad,
         q: this.q,

@@ -1,5 +1,7 @@
 export type PrioridadSugerido = 'CRITICO' | 'POR_AGOTAR' | 'OK' | 'SOBRESTOCK';
 export type ConfianzaForecast = 'ALTA' | 'MEDIA' | 'BAJA' | 'SIN_HISTORIAL';
+export type ClaseAbc = 'A' | 'B' | 'C';
+export type TipoSugerido = 'MINIMO' | 'INTERMEDIO' | 'TOTAL';
 
 export interface SugeridoCompraItem {
   productoId: number;
@@ -29,8 +31,17 @@ export interface SugeridoCompraItem {
   diasStock: number | null;
   cantidadSugeridaBase: number;
   cantidadSugeridaPresentacion: number;
+  sugeridoMinimoPresentacion: number;
+  sugeridoIntermedioPresentacion: number;
+  sugeridoTotalPresentacion: number;
+  costoMinimoEstimado: number;
+  costoIntermedioEstimado: number;
+  costoTotalEscenarioEstimado: number;
   costoReferenciaUnitario: number;
   costoTotalEstimado: number;
+  valorVentaPeriodo: number;
+  participacionVentaPct: number;
+  claseAbc: ClaseAbc;
   mae: number | null;
   rmse: number | null;
   wape: number | null;
@@ -54,11 +65,18 @@ export interface SugeridoCompraResponse {
   mesesHistorial: number;
   diasCobertura: number;
   nivelServicioZ: number;
+  tipoSugerido: TipoSugerido;
   totalEvaluados: number;
   totalCriticos: number;
   totalPorAgotar: number;
   totalSobrestock: number;
   totalOk: number;
+  totalClaseA: number;
+  totalClaseB: number;
+  totalClaseC: number;
+  inversionMinimaTotal: number;
+  inversionIntermediaTotal: number;
+  inversionEscenarioTotal: number;
   inversionEstimadaTotal: number;
   resumenPorProveedor: SugeridoCompraProveedorResumen[];
   items: SugeridoCompraItem[];

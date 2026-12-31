@@ -3,10 +3,12 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
+  ClaseAbc,
   CrearBorradoresSugeridoRequest,
   CrearBorradoresSugeridoResponse,
   PrioridadSugerido,
   SugeridoCompraResponse,
+  TipoSugerido,
 } from './sugerido-compra.model';
 
 @Injectable({ providedIn: 'root' })
@@ -20,6 +22,8 @@ export class SugeridoCompraApi {
     mesesHistorial?: number;
     diasCobertura?: number;
     nivelServicioZ?: number;
+    tipoSugerido?: TipoSugerido;
+    claseAbc?: ClaseAbc | '';
     soloReponer?: boolean;
     prioridad?: PrioridadSugerido | '';
     q?: string;
@@ -31,6 +35,8 @@ export class SugeridoCompraApi {
     if (filters.nivelServicioZ !== undefined && filters.nivelServicioZ !== null) {
       params = params.set('nivelServicioZ', filters.nivelServicioZ);
     }
+    if (filters.tipoSugerido) params = params.set('tipoSugerido', filters.tipoSugerido);
+    if (filters.claseAbc) params = params.set('claseAbc', filters.claseAbc);
     if (filters.soloReponer !== undefined) params = params.set('soloReponer', filters.soloReponer);
     if (filters.prioridad) params = params.set('prioridad', filters.prioridad);
     if (filters.q?.trim()) params = params.set('q', filters.q.trim());
