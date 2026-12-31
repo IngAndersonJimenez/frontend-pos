@@ -75,10 +75,20 @@
 
       <label>
         Nivel de servicio
-        <select [(ngModel)]="nivelServicioZ" name="nivelServicioZ">
-          <option [ngValue]="1.28">90% (Z = 1.28)</option>
-          <option [ngValue]="1.645">95% (Z = 1.645)</option>
-          <option [ngValue]="2.33">99% (Z = 2.33)</option>
+        <select [(ngModel)]="modoServicio" name="modoServicio" (ngModelChange)="calcular()">
+          <option value="ABC">Auto por ABC (A:99% · B:95% · C:90%)</option>
+          <option value="1.28">Manual 90% (Z = 1.28)</option>
+          <option value="1.645">Manual 95% (Z = 1.645)</option>
+          <option value="2.33">Manual 99% (Z = 2.33)</option>
+        </select>
+      </label>
+
+      <label>
+        Escenario
+        <select [(ngModel)]="tipoSugerido" name="tipoSugerido" (ngModelChange)="calcular()">
+          <option value="MINIMO">Mínimo (reposición segura)</option>
+          <option value="INTERMEDIO">Intermedio (cobertura + SS)</option>
+          <option value="TOTAL">Total (cobertura + 25%)</option>
         </select>
       </label>
 
@@ -159,6 +169,41 @@
   </section>
 
   @if (resultado(); as res) {
+    <section class="scenario-grid" aria-label="Comparativo de escenarios de compra">
+      <button
+        type="button"
+        class="scenario-card"
+        [class.scenario-card--active]="res.tipoSugerido === 'MINIMO'"
+        (click)="seleccionarEscenario('MINIMO')"
+      >
+        <span>Escenario Mínimo</span>
+        <strong>{{ res.inversionMinimaTotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>Solo cubre punto de reorden / stock mínimo</small>
+      </button>
+
+      <button
+        type="button"
+        class="scenario-card"
+        [class.scenario-card--active]="res.tipoSugerido === 'INTERMEDIO'"
+        (click)="seleccionarEscenario('INTERMEDIO')"
+      >
+        <span>Escenario Intermedio</span>
+        <strong>{{ res.inversionIntermediaTotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>{{ res.diasCobertura }} días de cobertura + stock seguridad</small>
+      </button>
+
+      <button
+        type="button"
+        class="scenario-card"
+        [class.scenario-card--active]="res.tipoSugerido === 'TOTAL'"
+        (click)="seleccionarEscenario('TOTAL')"
+      >
+        <span>Escenario Total (+25%)</span>
+        <strong>{{ res.inversionEscenarioTotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>Mes completo + colchón adicional del 25%</small>
+      </button>
+    </section>
+
     <section class="kpi-grid">
       <div class="kpi kpi--danger">
         <span>Críticos</span>
@@ -250,7 +295,7 @@
                     <input
                       type="checkbox"
                       [checked]="selectedIds().has(item.productoId)"
-                      [disabled]="item.cantidadSugeridaPresentacion <= 0 || item.proveedorId === null"
+                      [disabled]="item.proveedorId === null"
                       (change)="toggleItem(item)"
                       [attr.aria-label]="'Seleccionar ' + item.descripcion"
                     />
@@ -301,14 +346,27 @@
                   </td>
                   <td class="num">
                     {{ item.stockSeguridadAplicado | number: '1.0-2' }}
-                    <div class="muted small">LT: {{ item.diasReposicion }}d</div>
+                    <div class="muted small">LT: {{ item.diasReposicion }}d · Z: {{ item.nivelServicioZAplicado | number: '1.2-3' }}</div>
                   </td>
                   <td class="num">
-                    <strong>{{ item.cantidadSugeridaPresentacion | number: '1.0-3' }}</strong>
-                    <div class="muted small">Base: {{ item.cantidadSugeridaBase | number: '1.0-2' }}</div>
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="cantidadEfectiva(item)"
+                      (ngModelChange)="actualizarCantidad(item, $event)"
+                      [disabled]="item.proveedorId === null"
+                      [attr.aria-label]="'Cantidad a pedir de ' + item.descripcion"
+                    />
+                    <div class="muted small">
+                      M:{{ item.sugeridoMinimoPresentacion | number: '1.0-0' }} ·
+                      I:{{ item.sugeridoIntermedioPresentacion | number: '1.0-0' }} ·
+                      T:{{ item.sugeridoTotalPresentacion | number: '1.0-0' }}
+                    </div>
                   </td>
                   <td class="num">
-                    <strong>{{ item.costoTotalEstimado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+                    <strong>{{ costoLineaEfectivo(item) | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
                     <div class="muted small">Unit: {{ item.costoReferenciaUnitario | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
                   </td>
                   <td>
@@ -322,6 +380,8 @@
                     </span>
                     @if (item.wape !== null) {
                       <div class="muted small">WAPE: {{ item.wape | number: '1.0-1' }}%</div>
+                    } @else if (item.origenCalculo === 'MES_EN_CURSO_PRORRATEADO') {
+                      <div class="muted small">Mes actual (est.)</div>
                     } @else {
                       <div class="muted small">{{ item.mesesObservados }} mes(es)</div>
                     }

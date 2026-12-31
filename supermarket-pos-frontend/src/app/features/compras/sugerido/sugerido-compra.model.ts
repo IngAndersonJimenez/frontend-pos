@@ -23,6 +23,7 @@ export interface SugeridoCompraItem {
   cantidadSeguridadConfig: number;
   stockSeguridadEstadistico: number;
   stockSeguridadAplicado: number;
+  nivelServicioZAplicado: number;
   diasReposicion: number;
   mesesObservados: number;
   demandaDiariaPromedio: number;
@@ -65,6 +66,7 @@ export interface SugeridoCompraResponse {
   mesesHistorial: number;
   diasCobertura: number;
   nivelServicioZ: number;
+  usarZPorAbc: boolean;
   tipoSugerido: TipoSugerido;
   totalEvaluados: number;
   totalCriticos: number;
