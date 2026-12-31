@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { CartLine } from '../../models/pos.models';
+import { CartLine, ProductPresentation } from '../../models/pos.models';
 import { estimateCartLine } from '../../utils/tax-estimate';
 
 @Component({
@@ -23,16 +23,36 @@ import { estimateCartLine } from '../../utils/tax-estimate';
                 <tr>
                   <td class="product-cell">
                     <strong>{{ line.product.descripcion }}</strong>
+                    @if (sellablePresentations(line).length) {
+                      <select
+                        class="presentation-select"
+                        [attr.aria-label]="'Presentación de ' + line.product.descripcion"
+                        [ngModel]="line.presentationId ?? null"
+                        (ngModelChange)="presentationChanged.emit({ id: line.product.id, presentationId: $event })"
+                      >
+                        <option [ngValue]="null">Unidad base (×1)</option>
+                        @for (pr of sellablePresentations(line); track pr.id) {
+                          <option [ngValue]="pr.id">{{ pr.nombre }} (×{{ pr.factorABase }})</option>
+                        }
+                      </select>
+                    }
                     @if (line.availableStock !== undefined && line.availableStock !== null) {
-                      <small>Disponible en bodega: {{ line.availableStock }}</small>
+                      <small>
+                        Disponible en bodega: {{ line.availableStock }}
+                        @if (factor(line) > 1) {
+                          · Descuenta {{ baseQty(line) }} uds base
+                        }
+                      </small>
+                    } @else if (factor(line) > 1) {
+                      <small>Descuenta {{ baseQty(line) }} uds base</small>
                     }
                   </td>
                   <td class="sku-cell">{{ line.product.sku }}</td>
-                  <td class="number">{{ money(line.product.precioVenta) }}</td>
+                  <td class="number">{{ money(unitDisplayPrice(line)) }}</td>
                   <td><div class="quantity-control">
                     <button type="button" [attr.aria-label]="'Restar cantidad de ' + line.product.descripcion" [disabled]="line.quantity <= step(line)" (click)="adjust(line, -1)">−</button>
-                    <input type="number" min="0.001" [max]="line.availableStock ?? null" [step]="step(line)" [attr.aria-label]="'Cantidad de ' + line.product.descripcion" [ngModel]="line.quantity" (ngModelChange)="quantityChanged.emit({id:line.product.id,value:+$event})" />
-                    <button type="button" [attr.aria-label]="'Aumentar cantidad de ' + line.product.descripcion" [disabled]="line.availableStock !== undefined && line.availableStock !== null && line.quantity + step(line) > line.availableStock" (click)="adjust(line, 1)">+</button>
+                    <input type="number" min="0.001" [max]="maxQuantity(line)" [step]="step(line)" [attr.aria-label]="'Cantidad de ' + line.product.descripcion" [ngModel]="line.quantity" (ngModelChange)="quantityChanged.emit({id:line.product.id,value:+$event})" />
+                    <button type="button" [attr.aria-label]="'Aumentar cantidad de ' + line.product.descripcion" [disabled]="maxQuantity(line) !== null && line.quantity + step(line) > maxQuantity(line)!" (click)="adjust(line, 1)">+</button>
                   </div></td>
                   <td><label class="discount-control"><span class="visually-hidden">Descuento de {{ line.product.descripcion }}</span><span class="currency-prefix">$</span><input type="number" min="0" step="0.01" [max]="gross(line)" [ngModel]="line.discount" (ngModelChange)="discountChanged.emit({id:line.product.id,value:+$event})" aria-label="Descuento" /></label></td>
                   <td class="number tax-total">{{ money(taxTotal(line)) }}</td>
@@ -59,18 +79,38 @@ import { estimateCartLine } from '../../utils/tax-estimate';
     .remove-button{display:grid;width:1.8rem;height:1.8rem;place-items:center;border:0;border-radius:.45rem;background:#fff1ef;color:#b93830;font-size:1.2rem;cursor:pointer}.empty{height:13rem;text-align:center;white-space:normal}.empty__icon,.empty strong,.empty span{display:block}.empty__icon{margin-bottom:.5rem;color:#9fb8a8;font-size:1.65rem}.empty strong{color:#34483c;font-size:.92rem}.empty span{margin-top:.25rem;color:#7a8880;font-size:.8rem}
     .cart__summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1rem;border-top:1px solid #e8eee9;background:#fbfdfb;color:#65766c;font-size:.82rem}.cart__summary div{display:flex;align-items:center;gap:.8rem}.cart__summary strong{color:#14834e;font-size:1.08rem}.cart__disclaimer{margin:0;padding:0 1rem .8rem;background:#fbfdfb;color:#829087;font-size:.72rem}
     .visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .presentation-select{margin-top:.3rem;height:1.75rem;padding:0 .35rem;border:1px solid #cddcd3;border-radius:.4rem;background:#f7fbf8;color:#1b3126;font-size:.76rem;max-width:14rem}
     @media(max-width:720px){.cart__table-wrap{overflow-x:auto}table{min-width:860px}.cart__heading{padding:.85rem}.cart__summary{align-items:flex-start;flex-direction:column}.cart__summary div{width:100%;justify-content:space-between}}
   `],
 })
 export class SaleCart {
   @Input() lines: CartLine[] = [];
   @Output() readonly quantityChanged = new EventEmitter<{ id: number; value: number }>();
+  @Output() readonly presentationChanged = new EventEmitter<{ id: number; presentationId: number | null }>();
   @Output() readonly discountChanged = new EventEmitter<{ id: number; value: number }>();
   @Output() readonly remove = new EventEmitter<number>();
   @Output() readonly clear = new EventEmitter<void>();
 
   protected get unitCount(): number { return this.lines.reduce((sum, line) => sum + line.quantity, 0); }
   protected get estimatedSubtotal(): number { return this.lines.reduce((sum, line) => sum + this.estimate(line), 0); }
+  protected sellablePresentations(line: CartLine): ProductPresentation[] {
+    return (line.product.presentaciones ?? []).filter((p) => p.activo && p.permiteVenta);
+  }
+  protected factor(line: CartLine): number {
+    return Math.max(0.000001, Number(line.presentationFactor ?? 1));
+  }
+  protected baseQty(line: CartLine): number {
+    return Number((line.quantity * this.factor(line)).toFixed(3));
+  }
+  protected unitDisplayPrice(line: CartLine): number {
+    return Number(line.product.precioVenta || 0) * this.factor(line);
+  }
+  protected maxQuantity(line: CartLine): number | null {
+    if (line.availableStock === undefined || line.availableStock === null) return null;
+    const f = this.factor(line);
+    const raw = line.availableStock / f;
+    return line.product.permiteFraccion ? Number(raw.toFixed(3)) : Math.floor(raw);
+  }
   protected step(line: CartLine): number { return line.product.permiteFraccion ? 0.001 : 1; }
   protected adjust(line: CartLine, direction: -1 | 1): void {
     const increment = this.step(line);
@@ -78,7 +118,7 @@ export class SaleCart {
     this.quantityChanged.emit({ id: line.product.id, value: next });
   }
   protected gross(line: CartLine): number {
-    return Math.max(0, Number(line.product.precioVenta || 0) * line.quantity);
+    return Math.max(0, Number(line.product.precioVenta || 0) * line.quantity * this.factor(line));
   }
   protected estimate(line: CartLine): number {
     return estimateCartLine(line).lineTotal;

@@ -632,7 +632,7 @@ export class Checkout implements AfterViewInit {
       .findProductByBarcode(code)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (product) => this.addProduct(product),
+        next: (product) => this.addProduct(product, code),
         error: (error: unknown) => {
           if (error instanceof HttpErrorResponse && error.status === 404) {
             this.api
@@ -692,8 +692,9 @@ export class Checkout implements AfterViewInit {
       this.changeDetector.markForCheck();
       return;
     }
-    if (line.availableStock !== undefined && line.availableStock !== null && value > line.availableStock) {
-      this.message = `Stock insuficiente para “${line.product.descripcion}” (${line.product.sku}): disponible ${formatQty(line.availableStock)}.`;
+    if (line.availableStock !== undefined && line.availableStock !== null && value * (line.presentationFactor ?? 1) > line.availableStock) {
+      const requestedBase = roundQty(value * (line.presentationFactor ?? 1));
+      this.message = `Stock insuficiente para “${line.product.descripcion}” (${line.product.sku}): disponible ${formatQty(line.availableStock)}, solicitado ${formatQty(requestedBase)} uds base.`;
       this.hasError = true;
       this.lines = [...this.lines];
       this.changeDetector.markForCheck();
@@ -705,6 +706,34 @@ export class Checkout implements AfterViewInit {
     this.hasError = false;
   }
 
+  protected changePresentation(id: number, presentationId: number | null): void {
+    const line = this.lines.find((item) => item.product.id === id);
+    if (!line) return;
+    const match = presentationId
+      ? (line.product.presentaciones ?? []).find((p) => p.id === presentationId && p.activo && p.permiteVenta)
+      : undefined;
+    const nextFactor = match ? Math.max(0.000001, Number(match.factorABase || 1)) : 1;
+    const requestedBase = roundQty(line.quantity * nextFactor);
+    if (line.availableStock !== undefined && line.availableStock !== null && requestedBase > line.availableStock) {
+      this.message = `Stock insuficiente para “${line.product.descripcion}” en ${match?.nombre ?? 'unidad base'}: disponible ${formatQty(line.availableStock)}, solicitado ${formatQty(requestedBase)} uds base.`;
+      this.hasError = true;
+      this.lines = [...this.lines];
+      this.changeDetector.markForCheck();
+      return;
+    }
+    line.presentationId = match ? match.id : null;
+    line.presentationFactor = nextFactor;
+    line.presentationName = match ? match.nombre : null;
+    const gross = Number(line.product.precioVenta || 0) * line.quantity * nextFactor;
+    if (line.discount > gross) {
+      line.discount = roundMoney(gross);
+    }
+    this.lines = [...this.lines];
+    this.message = '';
+    this.hasError = false;
+    this.changeDetector.markForCheck();
+  }
+
   protected changeDiscount(id: number, value: number): void {
     const line = this.lines.find((item) => item.product.id === id);
     if (!line) return;
@@ -713,7 +742,7 @@ export class Checkout implements AfterViewInit {
       this.hasError = true;
       return;
     }
-    const gross = Number(line.product.precioVenta || 0) * line.quantity;
+    const gross = Number(line.product.precioVenta || 0) * line.quantity * (line.presentationFactor ?? 1);
     if (value > gross) {
       this.message = 'El descuento no puede superar el bruto de la línea.';
       this.hasError = true;
@@ -846,7 +875,7 @@ export class Checkout implements AfterViewInit {
   private buildLineRequests() {
     return this.lines.map((line) => ({
       productoId: line.product.id,
-      presentacionId: null,
+      presentacionId: line.presentationId ?? null,
       cantidad: line.quantity,
       descuento: roundMoney(Math.max(0, Number(line.discount) || 0)),
     }));
@@ -896,7 +925,7 @@ export class Checkout implements AfterViewInit {
     return estimateCartLine(line).lineTotal;
   }
 
-  private addProduct(product: Product): void {
+  private addProduct(product: Product, scannedCode?: string): void {
     if (!product.activo) {
       this.fail(`El producto ${product.sku} está inactivo.`);
       return;
@@ -911,6 +940,19 @@ export class Checkout implements AfterViewInit {
       return;
     }
 
+    const matchedBarcode = scannedCode
+      ? (product.codigosBarras ?? []).find(
+          (b) => b.activo && normalize(b.codigoBarras) === normalize(scannedCode),
+        )
+      : undefined;
+    const scannedFactor = matchedBarcode ? Number(matchedBarcode.factorConversion || 1) : 1;
+    const matchedPresentation =
+      scannedFactor > 1
+        ? (product.presentaciones ?? []).find(
+            (p) => p.activo && p.permiteVenta && Number(p.factorABase) === scannedFactor,
+          )
+        : undefined;
+
     this.api
       .productStock(product.id, warehouseId)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -919,7 +961,9 @@ export class Checkout implements AfterViewInit {
           this.busy = false;
           const available = Number(stock.disponible ?? 0);
           const existing = this.lines.find((line) => line.product.id === product.id);
+          const effectiveFactor = existing ? (existing.presentationFactor ?? 1) : (matchedPresentation ? Number(matchedPresentation.factorABase) : 1);
           const requested = roundQty((existing?.quantity ?? 0) + 1);
+          const requestedBase = roundQty(requested * effectiveFactor);
 
           if (!Number.isFinite(available) || available <= 0) {
             this.fail(
@@ -927,13 +971,13 @@ export class Checkout implements AfterViewInit {
             );
             return;
           }
-          if (requested > available) {
+          if (requestedBase > available) {
             if (existing) {
               existing.availableStock = available;
               this.lines = [...this.lines];
             }
             this.fail(
-              `Stock insuficiente para “${product.descripcion}” (${product.sku}): disponible ${formatQty(available)}, solicitado ${formatQty(requested)}.`,
+              `Stock insuficiente para “${product.descripcion}” (${product.sku}): disponible ${formatQty(available)}, solicitado ${formatQty(requestedBase)} uds base.`,
             );
             return;
           }
@@ -943,7 +987,18 @@ export class Checkout implements AfterViewInit {
             existing.quantity = requested;
             existing.availableStock = available;
           } else {
-            this.lines = [...this.lines, { product, quantity: 1, discount: 0, availableStock: available }];
+            this.lines = [
+              ...this.lines,
+              {
+                product,
+                quantity: 1,
+                discount: 0,
+                availableStock: available,
+                presentationId: matchedPresentation?.id ?? null,
+                presentationFactor: effectiveFactor,
+                presentationName: matchedPresentation?.nombre ?? null,
+              },
+            ];
           }
           this.lines = [...this.lines];
           this.message = `${product.descripcion} agregado (disponible: ${formatQty(available)}).`;

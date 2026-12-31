@@ -47,6 +47,10 @@ th { color: #687a72; font-size: .74rem; font-weight: 700; white-space: nowrap; }
 .xml-banner { display: grid; gap: .35rem; padding: .85rem 1rem; border: 1px solid #b9e1c8; border-radius: .85rem; background: #f2fbf6; font-size: .82rem; }
 .xml-warn { color: #9a5b00; font-weight: 600; }
 .xml-line-meta { display: block; color: #567064; font-size: .72rem; line-height: 1.3; }
+.line-presentation { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .15rem; }
+.line-presentation__label { display: inline-flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 600; color: #365044; }
+.line-presentation__label select { width: auto; min-width: 11rem; height: 1.9rem; font-size: .74rem; padding: 0 .4rem; }
+.line-presentation__hint { font-size: .72rem; color: #138a50; font-weight: 600; }
 .matched-tag { color: #138a50; font-weight: 700; }
 .unmatched-tag { color: #b45309; font-weight: 700; }
 .editor-sticky-footer { position: sticky; bottom: .5rem; z-index: 10; box-shadow: 0 8px 28px rgb(15 45 30 / 12%); }

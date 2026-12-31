@@ -6,6 +6,10 @@
     [showBreadcrumb]="false"
     (actionClicked)="openCreate()"
   />
+  <p style="margin: -.5rem 0 0; font-size: .8rem; color: #567064;">
+    ¿Compras por bandeja/paca y vendes por unidad o sixpack?
+    <a href="https://landing.codevisonpos.com/ayuda/presentaciones-unidad-sixpack-bandeja" target="_blank" rel="noopener noreferrer">Ver guía de presentaciones</a>
+  </p>
 
   @if (notice()) {
     <p class="alert alert--success" role="status">{{ notice() }}</p>

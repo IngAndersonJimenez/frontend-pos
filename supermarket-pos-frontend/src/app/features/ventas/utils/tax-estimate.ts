@@ -16,7 +16,8 @@ function roundMoney(value: number): number {
  * VALOR_FIJO, soportando impuestos incluidos y no incluidos en el precio).
  */
 export function estimateCartLine(line: CartLine): LineTaxEstimate {
-  const qty = Math.max(0, Number(line.quantity || 0));
+  const factor = Math.max(0.000001, Number(line.presentationFactor ?? 1));
+  const qty = Math.max(0, Number(line.quantity || 0)) * factor;
   const gross = roundMoney(Math.max(0, Number(line.product.precioVenta || 0) * qty));
   const discount = Math.min(gross, Math.max(0, Number(line.discount || 0)));
   const base = Math.max(0, roundMoney(gross - discount));
