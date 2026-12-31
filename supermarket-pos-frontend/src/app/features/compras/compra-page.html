@@ -16,8 +16,8 @@
           >? Ayuda XML</a
         >
         <label class="btn btn--secondary upload-btn" [class.disabled]="importingXml()">
-          {{ importingXml() ? 'Analizando XML…' : 'Importar XML / ZIP DIAN' }}
-          <input type="file" accept=".xml,.zip" [disabled]="importingXml()" (change)="onXmlFileSelected($event)" hidden />
+          {{ importingXml() ? 'Analizando factura…' : 'Importar XML / ZIP / PDF DIAN' }}
+          <input type="file" accept=".xml,.zip,.pdf" [disabled]="importingXml()" (change)="onXmlFileSelected($event)" hidden />
         </label>
         <button class="btn btn--primary" type="button" (click)="openNewDraft()">+ Nueva compra</button>
       </div>

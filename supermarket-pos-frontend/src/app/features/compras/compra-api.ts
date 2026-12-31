@@ -63,4 +63,10 @@ export class CompraApi {
     formData.append('archivo', archivo);
     return this.http.post<ImportacionFacturaXml>(`${this.endpoint}/importar-xml`, formData);
   }
+
+  importarPdf(archivo: File): Observable<ImportacionFacturaXml> {
+    const formData = new FormData();
+    formData.append('archivo', archivo);
+    return this.http.post<ImportacionFacturaXml>(`${this.endpoint}/importar-pdf`, formData);
+  }
 }
