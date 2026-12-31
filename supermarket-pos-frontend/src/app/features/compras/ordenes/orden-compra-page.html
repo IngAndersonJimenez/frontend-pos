@@ -1,0 +1,156 @@
+<section class="oc-page">
+  <header class="oc-header">
+    <div>
+      <p class="eyebrow">Planificación de compras</p>
+      <h1>Órdenes de compra</h1>
+      <p class="subtitle">
+        Gestiona el ciclo completo: borrador, aprobación, envío, recepción parcial/total y conversión a factura.
+      </p>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn--secondary" routerLink="/compras">Facturas de compra</a>
+      <a class="btn btn--primary" routerLink="/compras/sugerido">Ir a Sugerido</a>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert--danger" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="alert alert--ok" role="status">{{ notice() }}</div>
+  }
+
+  @if (seleccionada(); as oc) {
+    <section class="card">
+      <div class="card__head">
+        <div>
+          <button type="button" class="btn-back" (click)="cerrarDetalle()">← Volver al listado</button>
+          <h2>{{ oc.numeroOrden }} · {{ oc.proveedorNombre }}</h2>
+          <p class="muted">{{ oc.bodegaNombre }} · Emisión {{ oc.fechaEmision | date: 'yyyy-MM-dd' }}</p>
+        </div>
+        <span class="pill" [attr.data-estado]="oc.estado">{{ estadoLabel(oc.estado) }}</span>
+      </div>
+
+      <div class="actions-bar">
+        @if (oc.estado === 'BORRADOR') {
+          <button class="btn btn--primary" type="button" [disabled]="acting()" (click)="aprobar(oc.id)">Aprobar orden</button>
+        }
+        @if (oc.estado === 'APROBADA') {
+          <button class="btn btn--primary" type="button" [disabled]="acting()" (click)="marcarEnviada(oc.id)">Marcar enviada</button>
+        }
+        @if (puedeRecibir(oc.estado)) {
+          <button class="btn btn--primary" type="button" [disabled]="acting()" (click)="registrarRecepcion()">Registrar recepción</button>
+        }
+        @if (oc.estado !== 'BORRADOR' && oc.estado !== 'CANCELADA') {
+          <button class="btn btn--secondary" type="button" [disabled]="acting()" (click)="generarCompra(oc.id)">Generar borrador factura</button>
+        }
+        @if (oc.estado === 'BORRADOR' || oc.estado === 'APROBADA' || oc.estado === 'ENVIADA') {
+          <button class="btn btn--danger" type="button" [disabled]="acting()" (click)="cancelar(oc.id)">Cancelar</button>
+        }
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Producto</th>
+              <th class="num">Ordenada</th>
+              <th class="num">Recibida</th>
+              <th class="num">Pendiente</th>
+              @if (puedeRecibir(oc.estado)) {
+                <th class="num">Recibir ahora</th>
+              }
+              <th class="num">Costo est.</th>
+              <th class="num">Subtotal</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of oc.lineas; track l.id) {
+              <tr>
+                <td>
+                  <strong>{{ l.descripcion }}</strong>
+                  <div class="mono muted">{{ l.sku }} · {{ l.presentacionNombre }}</div>
+                </td>
+                <td class="num">{{ l.cantidadOrdenada | number: '1.0-3' }}</td>
+                <td class="num">{{ l.cantidadRecibida | number: '1.0-3' }}</td>
+                <td class="num"><strong>{{ l.cantidadPendiente | number: '1.0-3' }}</strong></td>
+                @if (puedeRecibir(oc.estado)) {
+                  <td class="num">
+                    <input
+                      class="qty-input"
+                      type="number"
+                      min="0"
+                      [max]="l.cantidadPendiente"
+                      step="1"
+                      [(ngModel)]="recepcionMap[l.id]"
+                      [disabled]="l.cantidadPendiente <= 0"
+                    />
+                  </td>
+                }
+                <td class="num">{{ l.costoUnitarioEstimado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</td>
+                <td class="num"><strong>{{ l.subtotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="total-bar">
+        <span>Total estimado:</span>
+        <strong>{{ oc.total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+      </div>
+    </section>
+  } @else {
+    <section class="card">
+      <div class="filters">
+        <input type="text" [(ngModel)]="q" placeholder="Buscar por número u proveedor..." (keyup.enter)="cargar(0)" />
+        <select [(ngModel)]="estado" (ngModelChange)="cargar(0)">
+          <option value="">Todos los estados</option>
+          <option value="BORRADOR">Borrador</option>
+          <option value="APROBADA">Aprobada</option>
+          <option value="ENVIADA">Enviada</option>
+          <option value="RECIBIDA_PARCIAL">Recibida parcial</option>
+          <option value="RECIBIDA_TOTAL">Recibida total</option>
+          <option value="CANCELADA">Cancelada</option>
+        </select>
+        <button class="btn btn--primary" type="button" [disabled]="loading()" (click)="cargar(0)">Buscar</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Orden</th>
+              <th>Proveedor</th>
+              <th>Bodega</th>
+              <th>Emisión</th>
+              <th>Estado</th>
+              <th class="num">Total est.</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (ordenes().length === 0) {
+              <tr>
+                <td colspan="7" class="empty">No hay órdenes de compra registradas todavía.</td>
+              </tr>
+            } @else {
+              @for (oc of ordenes(); track oc.id) {
+                <tr>
+                  <td class="mono"><strong>{{ oc.numeroOrden }}</strong></td>
+                  <td>{{ oc.proveedorNombre }}</td>
+                  <td>{{ oc.bodegaNombre }}</td>
+                  <td>{{ oc.fechaEmision | date: 'yyyy-MM-dd' }}</td>
+                  <td><span class="pill" [attr.data-estado]="oc.estado">{{ estadoLabel(oc.estado) }}</span></td>
+                  <td class="num"><strong>{{ oc.total | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong></td>
+                  <td class="num">
+                    <button type="button" class="link-btn" (click)="verDetalle(oc.id)">Gestionar</button>
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

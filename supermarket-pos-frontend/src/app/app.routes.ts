@@ -188,6 +188,28 @@ export const routes: Routes = [
               description: 'Cartera de proveedores, abonos y reversa de pagos',
             },
           },
+          {
+            path: 'sugerido',
+            loadComponent: () =>
+              import('./features/compras/sugerido/sugerido-compra-page').then(
+                (module) => module.SugeridoCompraPage,
+              ),
+            data: {
+              title: 'Sugerido de compras',
+              description: 'Pronóstico de demanda, stock de seguridad estadístico y generación de borradores',
+            },
+          },
+          {
+            path: 'ordenes',
+            loadComponent: () =>
+              import('./features/compras/ordenes/orden-compra-page').then(
+                (module) => module.OrdenCompraPage,
+              ),
+            data: {
+              title: 'Órdenes de compra',
+              description: 'Planificación, aprobación, recepción parcial/total y conversión a factura',
+            },
+          },
         ],
       },
       {

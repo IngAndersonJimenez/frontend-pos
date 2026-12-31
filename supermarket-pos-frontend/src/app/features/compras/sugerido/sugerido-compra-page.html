@@ -1,0 +1,273 @@
+<section class="sug-page">
+  <header class="sug-header">
+    <div>
+      <p class="eyebrow">Abastecimiento inteligente</p>
+      <h1>Sugerido de compras</h1>
+      <p class="subtitle">
+        Pronóstico por media móvil ponderada, stock de seguridad estadístico (Z) y redondeo a empaque de compra.
+      </p>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn--secondary" routerLink="/compras/ordenes">Ver órdenes</a>
+      <a class="btn btn--secondary" routerLink="/compras">Ver compras</a>
+      <button
+        class="btn btn--secondary"
+        type="button"
+        [disabled]="saving() || selectedItems().length === 0"
+        (click)="crearOrdenes()"
+      >
+        Crear orden ({{ selectedItems().length }})
+      </button>
+      <button
+        class="btn btn--primary"
+        type="button"
+        [disabled]="saving() || selectedItems().length === 0"
+        (click)="crearBorradores()"
+      >
+        @if (saving()) {
+          Procesando...
+        } @else {
+          Crear borrador ({{ selectedItems().length }})
+        }
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <div class="alert alert--danger" role="alert">{{ error() }}</div>
+  }
+  @if (notice()) {
+    <div class="alert alert--ok" role="status">
+      {{ notice() }} <a routerLink="/compras">Ir a Compras</a>
+    </div>
+  }
+
+  <section class="card">
+    <div class="filters">
+      <label>
+        Bodega
+        <select [(ngModel)]="bodegaId" name="bodegaId" (ngModelChange)="calcular()">
+          @for (b of bodegas(); track b.id) {
+            <option [ngValue]="b.id">{{ b.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Proveedor
+        <select [(ngModel)]="proveedorId" name="proveedorId">
+          <option [ngValue]="null">Todos (preferido)</option>
+          @for (p of proveedores(); track p.id) {
+            <option [ngValue]="p.id">{{ p.razonSocial }}</option>
+          }
+        </select>
+      </label>
+
+      <label>
+        Historial (meses)
+        <input type="number" min="1" max="24" [(ngModel)]="mesesHistorial" name="mesesHistorial" />
+      </label>
+
+      <label>
+        Cobertura (días)
+        <input type="number" min="1" max="180" [(ngModel)]="diasCobertura" name="diasCobertura" />
+      </label>
+
+      <label>
+        Nivel de servicio
+        <select [(ngModel)]="nivelServicioZ" name="nivelServicioZ">
+          <option [ngValue]="1.28">90% (Z = 1.28)</option>
+          <option [ngValue]="1.645">95% (Z = 1.645)</option>
+          <option [ngValue]="2.33">99% (Z = 2.33)</option>
+        </select>
+      </label>
+
+      <label>
+        Prioridad
+        <select [(ngModel)]="prioridad" name="prioridad">
+          <option value="">Todas</option>
+          <option value="CRITICO">Crítico</option>
+          <option value="POR_AGOTAR">Por agotar</option>
+          <option value="OK">OK</option>
+          <option value="SOBRESTOCK">Sobrestock</option>
+        </select>
+      </label>
+
+      <label class="filters__search">
+        Buscar producto
+        <input type="text" [(ngModel)]="q" name="q" placeholder="SKU o descripción..." (keyup.enter)="calcular()" />
+      </label>
+
+      <label class="filters__check">
+        <input type="checkbox" [(ngModel)]="soloReponer" name="soloReponer" />
+        Solo con sugerido &gt; 0
+      </label>
+
+      <button class="btn btn--primary" type="button" [disabled]="loading() || !bodegaId" (click)="calcular()">
+        {{ loading() ? 'Calculando...' : 'Calcular sugerido' }}
+      </button>
+    </div>
+  </section>
+
+  @if (resultado(); as res) {
+    <section class="kpi-grid">
+      <div class="kpi kpi--danger">
+        <span>Críticos</span>
+        <strong>{{ res.totalCriticos }}</strong>
+        <small>Agotados o ≤ lead time</small>
+      </div>
+      <div class="kpi kpi--warn">
+        <span>Por agotar</span>
+        <strong>{{ res.totalPorAgotar }}</strong>
+        <small>Bajo punto de reorden</small>
+      </div>
+      <div class="kpi">
+        <span>Inversión estimada</span>
+        <strong>{{ res.inversionEstimadaTotal | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>{{ res.totalEvaluados }} productos evaluados</small>
+      </div>
+      <div class="kpi">
+        <span>Selección actual</span>
+        <strong>{{ selectedTotal() | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+        <small>{{ selectedItems().length }} líneas para borrador</small>
+      </div>
+    </section>
+
+    @if (res.resumenPorProveedor.length > 0) {
+      <section class="card">
+        <div class="card__head">
+          <h2>Resumen por proveedor preferido</h2>
+        </div>
+        <div class="provider-chips">
+          @for (prov of res.resumenPorProveedor; track prov.proveedorId ?? -1) {
+            <button
+              type="button"
+              class="provider-chip"
+              [disabled]="prov.proveedorId === null"
+              (click)="seleccionarPorProveedor(prov.proveedorId)"
+            >
+              <strong>{{ prov.proveedorNombre }}</strong>
+              <span>{{ prov.itemsPorReponer }} ítems · {{ prov.costoTotalEstimado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</span>
+              @if (prov.itemsCriticos > 0) {
+                <small class="danger">{{ prov.itemsCriticos }} crítico(s)</small>
+              }
+            </button>
+          }
+        </div>
+      </section>
+    }
+
+    <section class="card">
+      <div class="card__head">
+        <h2>Detalle de sugeridos ({{ res.items.length }})</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-check">
+                <input
+                  type="checkbox"
+                  [checked]="allSelected()"
+                  [disabled]="selectableItems().length === 0"
+                  (change)="toggleSelectAll()"
+                  aria-label="Seleccionar todos"
+                />
+              </th>
+              <th>Producto</th>
+              <th>Prioridad</th>
+              <th>Proveedor</th>
+              <th class="num">Stock</th>
+              <th class="num">DDP / Días</th>
+              <th class="num">SS Aplicado</th>
+              <th class="num">Sugerido</th>
+              <th class="num">Costo est.</th>
+              <th>Confianza (WAPE)</th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (res.items.length === 0) {
+              <tr>
+                <td colspan="10" class="empty">No hay productos que coincidan con los filtros seleccionados.</td>
+              </tr>
+            } @else {
+              @for (item of res.items; track item.productoId) {
+                <tr [class.row--critico]="item.prioridad === 'CRITICO'">
+                  <td class="col-check">
+                    <input
+                      type="checkbox"
+                      [checked]="selectedIds().has(item.productoId)"
+                      [disabled]="item.cantidadSugeridaPresentacion <= 0 || item.proveedorId === null"
+                      (change)="toggleItem(item)"
+                      [attr.aria-label]="'Seleccionar ' + item.descripcion"
+                    />
+                  </td>
+                  <td>
+                    <div class="prod-name">{{ item.descripcion }}</div>
+                    <div class="mono muted">{{ item.sku }} · {{ item.presentacionNombre }} (x{{ item.factorABase | number: '1.0-3' }})</div>
+                  </td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--danger]="item.prioridad === 'CRITICO'"
+                      [class.pill--warn]="item.prioridad === 'POR_AGOTAR'"
+                      [class.pill--ok]="item.prioridad === 'OK'"
+                      [class.pill--info]="item.prioridad === 'SOBRESTOCK'"
+                    >
+                      {{ prioridadLabel(item.prioridad) }}
+                    </span>
+                  </td>
+                  <td>{{ item.proveedorNombre }}</td>
+                  <td class="num">
+                    <strong>{{ item.stockDisponible | number: '1.0-3' }}</strong>
+                    @if (item.stockEnTransito > 0) {
+                      <div class="muted small">Tránsito: +{{ item.stockEnTransito | number: '1.0-3' }}</div>
+                    }
+                    <div class="muted small">PR: {{ item.puntoReorden | number: '1.0-2' }}</div>
+                  </td>
+                  <td class="num">
+                    {{ item.demandaDiariaPromedio | number: '1.0-2' }}/día
+                    <div class="muted small">
+                      @if (item.diasStock !== null) {
+                        {{ item.diasStock | number: '1.0-1' }} días
+                      } @else {
+                        Sin ventas
+                      }
+                    </div>
+                  </td>
+                  <td class="num">
+                    {{ item.stockSeguridadAplicado | number: '1.0-2' }}
+                    <div class="muted small">LT: {{ item.diasReposicion }}d</div>
+                  </td>
+                  <td class="num">
+                    <strong>{{ item.cantidadSugeridaPresentacion | number: '1.0-3' }}</strong>
+                    <div class="muted small">Base: {{ item.cantidadSugeridaBase | number: '1.0-2' }}</div>
+                  </td>
+                  <td class="num">
+                    <strong>{{ item.costoTotalEstimado | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</strong>
+                    <div class="muted small">Unit: {{ item.costoReferenciaUnitario | currency: 'COP' : 'symbol-narrow' : '1.0-0' }}</div>
+                  </td>
+                  <td>
+                    <span
+                      class="pill"
+                      [class.pill--ok]="item.confianza === 'ALTA'"
+                      [class.pill--warn]="item.confianza === 'MEDIA'"
+                      [class.pill--muted]="item.confianza === 'BAJA' || item.confianza === 'SIN_HISTORIAL'"
+                    >
+                      {{ confianzaLabel(item.confianza) }}
+                    </span>
+                    @if (item.wape !== null) {
+                      <div class="muted small">WAPE: {{ item.wape | number: '1.0-1' }}%</div>
+                    } @else {
+                      <div class="muted small">{{ item.mesesObservados }} mes(es)</div>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>
