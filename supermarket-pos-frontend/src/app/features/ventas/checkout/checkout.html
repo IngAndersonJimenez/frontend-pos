@@ -1,4 +1,8 @@
-<section class="checkout" aria-labelledby="checkout-title">
+<section
+  class="checkout"
+  [class]="'checkout checkout--' + layoutMode()"
+  aria-labelledby="checkout-title"
+>
   <header class="checkout__header">
     <div class="checkout__title">
       <div class="checkout__title-row">
@@ -42,6 +46,10 @@
     </div>
 
     <div class="checkout__header-actions">
+      <app-layout-switcher
+        [mode]="layoutMode()"
+        (modeChange)="setLayoutMode($event)"
+      />
       <a class="history-button" routerLink="/ventas/historial">
         Historial
       </a>
@@ -56,8 +64,9 @@
     </div>
   </header>
 
-  <div class="checkout__layout">
-    <main class="checkout__workarea">
+  <div class="checkout__body">
+    <div class="checkout__layout">
+      <main class="checkout__workarea">
       @if (lastReceipt; as receipt) {
         <section class="receipt-card" aria-label="Comprobante de venta confirmada" role="status">
           <div class="receipt-card__head">
@@ -194,57 +203,58 @@
         (remove)="removeLine($event)"
         (clear)="clearCart()"
       />
-    </main>
+      </main>
+    </div>
+
+    <footer class="checkout-dock" aria-label="Resumen de la venta">
+      <div class="dock-actions">
+        <button class="clear-button" type="button" (click)="clearCart()" [disabled]="!lines.length">
+          Vaciar
+        </button>
+        <button class="pause-button" type="button" (click)="holdCurrentSale()" [disabled]="!lines.length">
+          Pausar
+        </button>
+      </div>
+
+      <div class="dock-summary">
+        <div class="dock-stat">
+          <span>Unidades</span>
+          <strong>{{ unitCount }}</strong>
+        </div>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <div class="dock-total" [attr.title]="estimatedRoundingDiff > 0 ? 'Exacto fiscal: ' + money(estimatedTotal) + ' (redondeo efectivo $50)' : null">
+          <span>Estimado:</span>
+          <strong>{{ money(estimatedCashTotal) }}</strong>
+        </div>
+      </div>
+
+      <div class="dock-payment-group">
+        <label class="dock-paid">
+          <span>Valor pagado:</span>
+          <input type="number" min="0" step="50" [(ngModel)]="paidValue" placeholder="$ 0" />
+        </label>
+        <div
+          class="dock-change"
+          [class.dock-change--pending-box]="paidValue !== null && changeValue < 0"
+          [class.dock-change--ready]="paidValue !== null && changeValue >= 0 && lines.length > 0"
+        >
+          <span>Vueltas:</span>
+          <strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
+            paidValue === null ? '—' : money(changeValue)
+          }}</strong>
+        </div>
+        <button
+          class="checkout-button"
+          type="button"
+          [disabled]="!canFinalizeSale"
+          [attr.title]="!lines.length ? null : (!hasSufficientPaidValue ? 'Ingresa un valor pagado igual o superior al total estimado' : null)"
+          (click)="openCheckoutModal()"
+        >
+          Finalizar venta
+        </button>
+      </div>
+    </footer>
   </div>
-
-  <footer class="checkout-dock" aria-label="Resumen de la venta">
-    <div class="dock-actions">
-      <button class="clear-button" type="button" (click)="clearCart()" [disabled]="!lines.length">
-        Vaciar
-      </button>
-      <button class="pause-button" type="button" (click)="holdCurrentSale()" [disabled]="!lines.length">
-        Pausar
-      </button>
-    </div>
-
-    <div class="dock-summary">
-      <div class="dock-stat">
-        <span>Unidades</span>
-        <strong>{{ unitCount }}</strong>
-      </div>
-      <span class="dock-divider" aria-hidden="true"></span>
-      <div class="dock-total" [attr.title]="estimatedRoundingDiff > 0 ? 'Exacto fiscal: ' + money(estimatedTotal) + ' (redondeo efectivo $50)' : null">
-        <span>Estimado:</span>
-        <strong>{{ money(estimatedCashTotal) }}</strong>
-      </div>
-    </div>
-
-    <div class="dock-payment-group">
-      <label class="dock-paid">
-        <span>Valor pagado:</span>
-        <input type="number" min="0" step="50" [(ngModel)]="paidValue" placeholder="$ 0" />
-      </label>
-      <div
-        class="dock-change"
-        [class.dock-change--pending-box]="paidValue !== null && changeValue < 0"
-        [class.dock-change--ready]="paidValue !== null && changeValue >= 0 && lines.length > 0"
-      >
-        <span>Vueltas:</span>
-        <strong [class.dock-change--pending]="paidValue !== null && changeValue < 0">{{
-          paidValue === null ? '—' : money(changeValue)
-        }}</strong>
-      </div>
-      <button
-        class="checkout-button"
-        type="button"
-        [disabled]="!canFinalizeSale"
-        [attr.title]="!lines.length ? null : (!hasSufficientPaidValue ? 'Ingresa un valor pagado igual o superior al total estimado' : null)"
-        (click)="openCheckoutModal()"
-      >
-        Finalizar venta
-      </button>
-    </div>
-  </footer>
 
   @if (checkoutModalOpen) {
     <div class="customer-modal-backdrop" role="presentation" (click)="closeCheckoutModal()">

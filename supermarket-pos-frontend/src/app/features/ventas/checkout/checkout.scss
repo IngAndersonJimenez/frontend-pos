@@ -31,9 +31,9 @@ kbd { padding: .08rem .35rem; border: 1px solid #99d5cc; border-radius: .3rem; b
 .receipt-card__totals span, .quote-summary span { color: var(--m); font-size: .7rem; }
 .receipt-card__totals strong, .quote-summary strong { font-size: .86rem; }
 .receipt-card__grand strong, .quote-summary__total strong { color: var(--p); font-size: 1.02rem; }
-.inline-notice, .feedback { display: flex; align-items: center; gap: .45rem; margin: .5rem 0 0; color: #b45309; font-size: .78rem; }
+.inline-notice, .feedback { display: block; margin: .55rem 0 0; line-height: 1.45; color: #b45309; font-size: .78rem; }
 .feedback--error { color: #b42318; }
-.spinner { width: .9rem; height: .9rem; border: 2px solid #b2ded8; border-top-color: var(--p); border-radius: 50%; animation: spin .7s linear infinite; }
+.spinner { display: inline-block; width: .85rem; height: .85rem; margin-right: .4rem; border: 2px solid #b2ded8; border-top-color: var(--p); border-radius: 50%; animation: spin .7s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .held-bar { justify-content: flex-start; padding: .45rem .8rem; border: 1px solid #a7f3d0; border-radius: .75rem; background: #f0fdf8; font-size: .75rem; }
 .held-bar__title { color: #065f46; font-weight: 800; }
@@ -51,7 +51,7 @@ kbd { padding: .08rem .35rem; border: 1px solid #99d5cc; border-radius: .3rem; b
 .dock-change { min-width: 6rem; } .dock-change--pending-box { border-color: #fed7aa; background: #fff7ed; } .dock-change--pending { color: #b45309 !important; }
 .checkout-button { min-height: 2.8rem; padding: .5rem 1.2rem; font-size: .9rem; }
 .customer-modal-backdrop { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgb(23 50 77 / 44%); }
-.customer-modal { width: min(100%, 44rem); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ln); border-radius: 1rem; background: #fff; }
+.customer-modal { width: min(100%, 44rem); max-height: 92vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 1rem; background: #fff; }
 .customer-modal__header { align-items: flex-start; padding: .9rem 1.1rem; border-bottom: 1px solid var(--ln); background: #effaf8; }
 .customer-modal__close { width: 2rem; height: 2rem; border-radius: .5rem; background: #e6f4f2; color: var(--p); font-size: 1.3rem; }
 .customer-modal__body { display: grid; gap: .8rem; padding: 1rem 1.1rem; overflow-y: auto; }

@@ -17,7 +17,7 @@ import { estimateCartLine } from '../../utils/tax-estimate';
           <thead><tr><th scope="col">Producto</th><th scope="col">SKU</th><th scope="col" class="number">Precio unitario</th><th scope="col">Cantidad</th><th scope="col">Descuento</th><th scope="col" class="number">Impuestos</th><th scope="col" class="number">Total estimado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
           <tbody>
             @if (!lines.length) {
-              <tr><td class="empty" colspan="8"><span class="empty__icon" aria-hidden="true">▦</span><strong>La lista está vacía</strong><span>Escanea un producto para iniciar la venta.</span></td></tr>
+              <tr class="empty-row"><td class="empty" colspan="8"><span class="empty__icon" aria-hidden="true">▦</span><strong>La lista está vacía</strong><span>Escanea un producto para iniciar la venta.</span></td></tr>
             } @else {
               @for (line of lines; track line.product.id) {
                 <tr>
@@ -81,7 +81,7 @@ import { estimateCartLine } from '../../utils/tax-estimate';
     .cart__table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
     th{position:sticky;top:0;z-index:1;padding:.65rem .75rem;background:#f8fafc;border-bottom:1px solid var(--color-border);color:#475569;font-size:.74rem;font-weight:700}
     td{padding:.68rem .75rem;border-top:1px solid var(--color-border-subtle);color:var(--color-text-primary);font-size:.84rem}
-    tbody tr:nth-child(even){background:#fbfcfe}tbody tr:hover{background:#eef7f6}.number{text-align:right}
+    tbody tr:not(.empty-row):nth-child(even){background:#fbfcfe}tbody tr:not(.empty-row):hover{background:#eef7f6}.empty-row,.empty-row:hover{background:#fff!important}.number{text-align:right}
     .product-cell{min-width:13rem;max-width:24rem}.product-cell strong,.product-cell small{display:block;overflow:hidden;text-overflow:ellipsis}
     .product-cell strong{color:var(--color-brand-900);font-size:.86rem}.product-cell small{max-width:22rem;margin-top:.18rem;color:var(--color-text-secondary);font-size:.72rem}
     .sku-cell{color:var(--color-text-secondary);font-size:.78rem}.tax-total{color:#92400e;font-weight:700}.line-total{color:var(--color-brand-900);font-size:.92rem;font-weight:800}
