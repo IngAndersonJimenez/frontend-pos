@@ -140,6 +140,10 @@ export class Checkout implements AfterViewInit {
 
   private nextPaymentRowId = 1;
   private currentIdempotencyKey: string | null = null;
+  private scanBuffer = '';
+  private lastScanKeyTime = 0;
+  private static readonly SCAN_IDLE_RESET_MS = 180;
+  private static readonly SCAN_MIN_LENGTH = 2;
 
   protected get estimatedTotal(): number {
     return roundMoney(this.lines.reduce((sum, line) => sum + this.estimateLine(line), 0));
@@ -269,15 +273,71 @@ export class Checkout implements AfterViewInit {
 
   @HostListener('window:keydown', ['$event'])
   protected onShortcut(event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.checkoutModalOpen && !this.submittingCheckout) {
-      event.preventDefault();
-      this.closeCheckoutModal();
+    if (event.key === 'Escape') {
+      this.resetScanBuffer();
+      if (this.checkoutModalOpen && !this.submittingCheckout) {
+        event.preventDefault();
+        this.closeCheckoutModal();
+      }
       return;
     }
     if (event.key === 'F2' && !this.checkoutModalOpen) {
+      this.resetScanBuffer();
       event.preventDefault();
       this.reader?.focus();
+      return;
     }
+    this.captureGlobalBarcodeScan(event);
+  }
+
+  private captureGlobalBarcodeScan(event: KeyboardEvent): void {
+    if (this.checkoutModalOpen || this.confirmClearOpen || !this.canOperateRegister) {
+      this.resetScanBuffer();
+      return;
+    }
+    if (event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      this.resetScanBuffer();
+      return;
+    }
+    if (event.key === 'Enter') {
+      const now = Date.now();
+      const code = this.scanBuffer.trim();
+      const isRecent = now - this.lastScanKeyTime <= Checkout.SCAN_IDLE_RESET_MS;
+      this.resetScanBuffer();
+      if (isRecent && code.length >= Checkout.SCAN_MIN_LENGTH) {
+        event.preventDefault();
+        event.stopPropagation();
+        this.addByCode(code);
+        this.reader?.focus();
+      }
+      return;
+    }
+    if (event.key.length === 1) {
+      const now = Date.now();
+      if (now - this.lastScanKeyTime > Checkout.SCAN_IDLE_RESET_MS) {
+        this.scanBuffer = '';
+      }
+      this.scanBuffer += event.key;
+      this.lastScanKeyTime = now;
+      if (event.key === ' ' && this.scanBuffer.length > 1) {
+        event.preventDefault();
+      }
+    }
+  }
+
+  private resetScanBuffer(): void {
+    this.scanBuffer = '';
+    this.lastScanKeyTime = 0;
   }
 
   protected onCustomerSelected(customer: Customer | null): void {
