@@ -153,6 +153,7 @@ export class ProductoForm implements OnChanges {
         nombre: item.nombre,
         medidaId: item.medidaId,
         factorABase: Number(item.factorABase),
+        descuentoVolumenPct: Number(item.descuentoVolumenPct ?? 0),
         permiteCompra: item.permiteCompra,
         permiteVenta: item.permiteVenta,
         activo: item.activo,
@@ -206,11 +207,61 @@ export class ProductoForm implements OnChanges {
         nombre: '',
         medidaId: defaultMeasure,
         factorABase: 1,
+        descuentoVolumenPct: 0,
         permiteCompra: true,
         permiteVenta: true,
         activo: true,
       },
     ]);
+  }
+
+  protected get unitRealMarginPct(): number | null {
+    const cost = Number(this.precioCompraReferencia ?? 0);
+    const price = Number(this.precioVenta ?? 0);
+    if (!Number.isFinite(cost) || cost <= 0 || !Number.isFinite(price) || price <= 0) return null;
+    return Number((((price - cost) * 100) / price).toFixed(4));
+  }
+
+  protected get maxVolumeDiscountPct(): number | null {
+    const margin = this.unitRealMarginPct;
+    if (margin === null || margin <= 0) return null;
+    return Number((margin / 2).toFixed(2));
+  }
+
+  protected presentationPreview(row: PresentationRow): {
+    text: string;
+    invalid: boolean;
+  } | null {
+    const factor = Number(row.factorABase ?? 0);
+    const desc = Number(row.descuentoVolumenPct ?? 0);
+    const price = Number(this.precioVenta ?? 0);
+    const cost = Number(this.precioCompraReferencia ?? 0);
+    if (!Number.isFinite(factor) || factor <= 0) return null;
+    if (desc > 0 && (!Number.isFinite(cost) || cost <= 0)) {
+      return { text: 'Registra el costo sin IVA arriba para habilitar descuento por volumen.', invalid: true };
+    }
+    const maxPct = this.maxVolumeDiscountPct;
+    if (desc > 0 && (maxPct === null || maxPct <= 0)) {
+      return { text: 'El producto no tiene margen positivo para aplicar descuento.', invalid: true };
+    }
+    if (desc < 0 || desc >= 100) {
+      return { text: 'El descuento debe estar entre 0% y menor a 100%.', invalid: true };
+    }
+    if (maxPct !== null && desc > maxPct) {
+      return { text: `Supera el tope máximo de la mitad del margen (${maxPct.toFixed(2)}%).`, invalid: true };
+    }
+    if (!Number.isFinite(price) || price <= 0) return null;
+    const netPkg = price * factor * (1 - desc / 100);
+    if (cost > 0 && netPkg > 0) {
+      const costPkg = cost * factor;
+      const effMargin = ((netPkg - costPkg) * 100) / netPkg;
+      const capText = maxPct !== null ? `Tope: ${maxPct.toFixed(2)}% · ` : '';
+      return {
+        text: `${capText}Empaque neto: ${this.money(netPkg)} · Margen: ${effMargin.toFixed(2)}%`,
+        invalid: false,
+      };
+    }
+    return { text: `Empaque neto: ${this.money(netPkg)}`, invalid: false };
   }
 
   protected removePresentation(uid: number): void {
@@ -295,10 +346,32 @@ export class ProductoForm implements OnChanges {
         this.failValidation('Cada presentación requiere nombre, medida y factor mayor a 0.');
         return;
       }
+      const descPct = Number(row.descuentoVolumenPct ?? 0);
+      if (!Number.isFinite(descPct) || descPct < 0 || descPct >= 100) {
+        this.failValidation('El descuento por volumen debe estar entre 0% y menor a 100%.');
+        return;
+      }
+      if (row.activo && descPct > 0) {
+        const cost = Number(this.precioCompraReferencia ?? 0);
+        const maxPct = this.maxVolumeDiscountPct;
+        if (!Number.isFinite(cost) || cost <= 0) {
+          this.failValidation('Para configurar descuento por volumen primero debes registrar el costo sin IVA del producto.');
+          return;
+        }
+        if (maxPct === null || maxPct <= 0) {
+          this.failValidation('No se puede configurar descuento por volumen porque el producto no tiene margen positivo.');
+          return;
+        }
+        if (descPct > maxPct) {
+          this.failValidation(`El descuento por volumen de '${nombre}' (${descPct}%) supera la mitad del margen unitario (máximo permitido: ${maxPct.toFixed(2)}%).`);
+          return;
+        }
+      }
       presentaciones.push({
         nombre,
         medidaId: Number(row.medidaId),
         factorABase: Number(row.factorABase),
+        descuentoVolumenPct: Number(descPct.toFixed(2)),
         permiteCompra: row.permiteCompra,
         permiteVenta: row.permiteVenta,
         activo: row.activo,

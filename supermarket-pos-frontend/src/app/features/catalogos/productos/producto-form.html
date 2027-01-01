@@ -187,18 +187,34 @@
       <p class="hint">Sin presentaciones adicionales (se usa la unidad base de inventario).</p>
     } @else {
       @for (row of presentations(); track row.uid) {
-        <div class="row-grid row-grid--pres">
-          <input [name]="'pr-name-' + row.uid" maxlength="80" [(ngModel)]="row.nombre" placeholder="Ej. Paca x 12" aria-label="Nombre presentación" />
-          <select [name]="'pr-med-' + row.uid" [(ngModel)]="row.medidaId" aria-label="Medida presentación">
-            @for (medida of medidas; track medida.id) {
-              <option [ngValue]="medida.id">{{ medida.descripcion }}</option>
-            }
-          </select>
-          <input [name]="'pr-fac-' + row.uid" type="number" min="0.000001" step="any" [(ngModel)]="row.factorABase" placeholder="Factor a base" aria-label="Factor a base" />
-          <label class="check"><input type="checkbox" [name]="'pr-c-' + row.uid" [(ngModel)]="row.permiteCompra" /> Compra</label>
-          <label class="check"><input type="checkbox" [name]="'pr-v-' + row.uid" [(ngModel)]="row.permiteVenta" /> Venta</label>
-          <label class="check"><input type="checkbox" [name]="'pr-a-' + row.uid" [(ngModel)]="row.activo" /> Activa</label>
-          <button class="btn-del" type="button" aria-label="Quitar presentación" (click)="removePresentation(row.uid)">×</button>
+        <div class="pres-block">
+          <div class="row-grid row-grid--pres">
+            <input [name]="'pr-name-' + row.uid" maxlength="80" [(ngModel)]="row.nombre" placeholder="Ej. Paca x 12" aria-label="Nombre presentación" />
+            <select [name]="'pr-med-' + row.uid" [(ngModel)]="row.medidaId" aria-label="Medida presentación">
+              @for (medida of medidas; track medida.id) {
+                <option [ngValue]="medida.id">{{ medida.descripcion }}</option>
+              }
+            </select>
+            <input [name]="'pr-fac-' + row.uid" type="number" min="0.000001" step="any" [(ngModel)]="row.factorABase" placeholder="Factor a base" aria-label="Factor a base" />
+            <input
+              [name]="'pr-desc-' + row.uid"
+              type="number"
+              min="0"
+              [max]="maxVolumeDiscountPct ?? 99.99"
+              step="0.01"
+              [(ngModel)]="row.descuentoVolumenPct"
+              placeholder="Desc. %"
+              aria-label="Descuento porcentual por volumen"
+              title="Descuento % sobre el precio de venta del empaque (máximo la mitad del margen unitario)"
+            />
+            <label class="check"><input type="checkbox" [name]="'pr-c-' + row.uid" [(ngModel)]="row.permiteCompra" /> Compra</label>
+            <label class="check"><input type="checkbox" [name]="'pr-v-' + row.uid" [(ngModel)]="row.permiteVenta" /> Venta</label>
+            <label class="check"><input type="checkbox" [name]="'pr-a-' + row.uid" [(ngModel)]="row.activo" /> Activa</label>
+            <button class="btn-del" type="button" aria-label="Quitar presentación" (click)="removePresentation(row.uid)">×</button>
+          </div>
+          @if (presentationPreview(row); as preview) {
+            <small class="hint" [class.pres-warn]="preview.invalid">{{ preview.text }}</small>
+          }
         </div>
       }
     }

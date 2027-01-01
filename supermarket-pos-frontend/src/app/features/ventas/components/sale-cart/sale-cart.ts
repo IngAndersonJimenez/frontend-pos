@@ -121,7 +121,9 @@ export class SaleCart {
     return Number((line.quantity * this.factor(line)).toFixed(3));
   }
   protected unitDisplayPrice(line: CartLine): number {
-    return Number(line.product.precioVenta || 0) * this.factor(line);
+    const volDiscPct = Math.min(99.99, Math.max(0, Number(line.presentationDiscountPct ?? 0)));
+    const base = Number(line.product.precioVenta || 0) * this.factor(line);
+    return volDiscPct > 0 ? base * (1 - volDiscPct / 100) : base;
   }
   protected maxQuantity(line: CartLine): number | null {
     if (line.availableStock === undefined || line.availableStock === null) return null;
@@ -136,7 +138,7 @@ export class SaleCart {
     this.quantityChanged.emit({ id: line.product.id, value: next });
   }
   protected gross(line: CartLine): number {
-    return Math.max(0, Number(line.product.precioVenta || 0) * line.quantity * this.factor(line));
+    return Math.max(0, this.unitDisplayPrice(line) * line.quantity);
   }
   protected estimate(line: CartLine): number {
     return estimateCartLine(line).lineTotal;
