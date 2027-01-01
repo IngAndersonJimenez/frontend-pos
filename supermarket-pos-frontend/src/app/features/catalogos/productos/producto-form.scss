@@ -17,7 +17,9 @@ input, select { width: 100%; min-width: 0; height: 2.4rem; padding: 0 .6rem; bor
 .check input { width: auto; height: auto; }
 .row-grid { display: grid; gap: .5rem; align-items: center; }
 .row-grid--barcode { grid-template-columns: minmax(9rem, 1.5fr) minmax(6rem, .8fr) minmax(5rem, .7fr) auto auto auto; }
-.row-grid--pres { grid-template-columns: minmax(8rem, 1.2fr) minmax(7rem, 1fr) minmax(5rem, .7fr) auto auto auto auto; }
+.row-grid--pres { grid-template-columns: minmax(8rem, 1.2fr) minmax(7rem, 1fr) minmax(4.5rem, .6fr) minmax(4.8rem, .6fr) auto auto auto auto; }
+.pres-block { display: grid; gap: .2rem; }
+.pres-warn { color: var(--color-danger); font-weight: 600; }
 .row-grid--tax { grid-template-columns: minmax(11rem, 1.5fr) minmax(9rem, 1fr) auto auto auto; }
 .tax-computed { background: var(--color-background-muted); color: var(--color-text-secondary); font-weight: 600; font-variant-numeric: tabular-nums; cursor: default; }
 .btn-add { padding: .35rem .65rem; border: 1px solid var(--color-primary); border-radius: .5rem; background: var(--color-primary-soft); color: var(--color-primary); font-size: .76rem; font-weight: 700; cursor: pointer; }

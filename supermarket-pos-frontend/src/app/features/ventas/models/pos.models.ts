@@ -11,6 +11,7 @@ export interface ProductPresentation {
   nombre: string;
   medidaId: number;
   factorABase: number | string;
+  descuentoVolumenPct?: number | string | null;
   permiteCompra: boolean;
   permiteVenta: boolean;
   activo: boolean;
@@ -207,6 +208,7 @@ export interface CartLine {
   availableStock?: number | null;
   presentationId?: number | null;
   presentationFactor?: number;
+  presentationDiscountPct?: number;
   presentationName?: string | null;
 }
 

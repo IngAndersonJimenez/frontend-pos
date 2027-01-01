@@ -22,6 +22,7 @@ export interface PresentacionProducto {
   nombre: string;
   medidaId: number;
   factorABase: number;
+  descuentoVolumenPct?: number | null;
   permiteCompra: boolean;
   permiteVenta: boolean;
   activo: boolean;
@@ -31,6 +32,7 @@ export interface PresentacionProductoRequest {
   nombre: string;
   medidaId: number;
   factorABase: number;
+  descuentoVolumenPct?: number | null;
   permiteCompra: boolean;
   permiteVenta: boolean;
   activo: boolean;

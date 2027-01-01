@@ -17,8 +17,10 @@ function roundMoney(value: number): number {
  */
 export function estimateCartLine(line: CartLine): LineTaxEstimate {
   const factor = Math.max(0.000001, Number(line.presentationFactor ?? 1));
+  const volDiscPct = Math.min(99.99, Math.max(0, Number(line.presentationDiscountPct ?? 0)));
   const qty = Math.max(0, Number(line.quantity || 0)) * factor;
-  const gross = roundMoney(Math.max(0, Number(line.product.precioVenta || 0) * qty));
+  const grossRaw = roundMoney(Math.max(0, Number(line.product.precioVenta || 0) * qty));
+  const gross = volDiscPct > 0 ? roundMoney(grossRaw * (1 - volDiscPct / 100)) : grossRaw;
   const discount = Math.min(gross, Math.max(0, Number(line.discount || 0)));
   const base = Math.max(0, roundMoney(gross - discount));
 

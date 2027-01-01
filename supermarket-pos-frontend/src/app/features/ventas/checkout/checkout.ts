@@ -817,8 +817,9 @@ export class Checkout implements AfterViewInit {
     }
     line.presentationId = match ? match.id : null;
     line.presentationFactor = nextFactor;
+    line.presentationDiscountPct = match ? Math.max(0, Number(match.descuentoVolumenPct ?? 0)) : 0;
     line.presentationName = match ? match.nombre : null;
-    const gross = Number(line.product.precioVenta || 0) * line.quantity * nextFactor;
+    const gross = Number(line.product.precioVenta || 0) * line.quantity * nextFactor * (1 - (line.presentationDiscountPct ?? 0) / 100);
     if (line.discount > gross) {
       line.discount = roundMoney(gross);
     }
@@ -1090,6 +1091,7 @@ export class Checkout implements AfterViewInit {
                 availableStock: available,
                 presentationId: matchedPresentation?.id ?? null,
                 presentationFactor: effectiveFactor,
+                presentationDiscountPct: matchedPresentation ? Math.max(0, Number(matchedPresentation.descuentoVolumenPct ?? 0)) : 0,
                 presentationName: matchedPresentation?.nombre ?? null,
               },
             ];
