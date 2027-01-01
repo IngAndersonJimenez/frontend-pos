@@ -921,4 +921,98 @@ describe('Checkout POS E2E flow', () => {
     expect(comp.cashReceived).toBe(20000);
     expect(comp.modalCashChange).toBe(6600);
   });
+
+  it('captures barcode scans globally when focus is outside the SKU input and does not hijack other inputs', () => {
+    const fixture = TestBed.createComponent(Checkout);
+    fixture.detectChanges();
+
+    http.expectOne((req) => req.url === `${environment.apiUrl}/v1/medios-pago`).flush({
+      content: [
+        { id: 1, codigo: 'EFECTIVO', descripcion: 'Efectivo', requiereReferencia: false, activo: true },
+      ],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 100,
+    });
+
+    const comp = fixture.componentInstance as unknown as {
+      lines: Array<{ product: { sku: string } }>;
+    };
+
+    // Simulate scanner burst while focus is on document.body (outside #barcode)
+    const barcode = '7701234567890';
+    for (const ch of barcode) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }));
+    }
+    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    window.dispatchEvent(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(true);
+
+    http.expectOne(`${environment.apiUrl}/v1/productos/codigo-barras/${barcode}`).flush({
+      id: 201,
+      sku: 'SKU-201',
+      descripcion: 'Café Molido 500g',
+      nombreFactura: 'Café Molido 500g',
+      precioVenta: 12000,
+      permiteFraccion: false,
+      activo: true,
+      impuestos: [],
+    });
+    http.expectOne(`${environment.apiUrl}/v1/inventario/productos/201/bodegas/20`).flush({
+      productoId: 201,
+      bodegaId: 20,
+      disponible: 5,
+      costoPromedio: 9000,
+    });
+    expect(comp.lines).toHaveLength(1);
+    expect(comp.lines[0].product.sku).toBe('SKU-201');
+
+    // Simulate typing + Enter inside another input (e.g. paidValue) -> must NOT trigger global lookup
+    const paidInput = fixture.nativeElement.querySelector('.dock-paid input') as HTMLInputElement;
+    for (const ch of '50000') {
+      paidInput.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }));
+    }
+    paidInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    http.expectNone(`${environment.apiUrl}/v1/productos/codigo-barras/50000`);
+  });
+
+  it('captures barcode scans even when a button has focus and prevents accidental button click on Enter', () => {
+    const fixture = TestBed.createComponent(Checkout);
+    fixture.detectChanges();
+
+    http.expectOne((req) => req.url === `${environment.apiUrl}/v1/medios-pago`).flush({
+      content: [],
+      totalElements: 0,
+      totalPages: 0,
+      number: 0,
+      size: 100,
+    });
+
+    const historyBtn = fixture.nativeElement.querySelector('.focus-button') as HTMLButtonElement;
+    const barcode = '7709998887776';
+    for (const ch of barcode) {
+      historyBtn.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true, cancelable: true }));
+    }
+    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    historyBtn.dispatchEvent(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(true);
+
+    http.expectOne(`${environment.apiUrl}/v1/productos/codigo-barras/${barcode}`).flush({
+      id: 202,
+      sku: 'SKU-202',
+      descripcion: 'Azúcar 1Kg',
+      nombreFactura: 'Azúcar 1Kg',
+      precioVenta: 4500,
+      permiteFraccion: false,
+      activo: true,
+      impuestos: [],
+    });
+    http.expectOne(`${environment.apiUrl}/v1/inventario/productos/202/bodegas/20`).flush({
+      productoId: 202,
+      bodegaId: 20,
+      disponible: 8,
+      costoPromedio: 3200,
+    });
+  });
 });
